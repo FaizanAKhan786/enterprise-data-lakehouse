@@ -28,7 +28,11 @@ python -m scripts.init_db
 # 5. Generate deterministic 10K synthetic dataset & seed raw_src tables
 python -m scripts.generate_dataset --scale 10000 --seed 42 --output-dir data/raw --seed-postgres
 
-# 6. Run Day 1 smoke tests
+# 6. Run Day 2 incremental ingestion (run twice to verify zero duplicates)
+python -m ingestion.cli --source-mode files --source-dir data/raw --landing-dir data/landing
+python -m ingestion.cli --source-mode files --source-dir data/raw --landing-dir data/landing
+
+# 7. Run unit & integration tests
 pytest
 ```
 

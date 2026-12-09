@@ -1,38 +1,30 @@
 # Project Status — Enterprise Data Lakehouse & ETL Platform
 
-- **Current Phase**: Day 1 — Foundation, Environment & Data Simulator (Completed locally; Docker PostgreSQL verification blocked on host virtualization)
-- **Last Updated**: 2026-12-09T23:38+03:00 (Asia/Qatar)
+- **Current Phase**: Day 2 — Incremental Ingestion & Source Connectors (Completed and verified in file-based mode; PostgreSQL container verification remains blocked on host BIOS virtualization)
+- **Last Updated**: 2026-12-10T00:20+03:00 (Asia/Qatar)
 - **Repository**: `FaizanAKhan786/enterprise-data-lakehouse`
 
 ## Milestone Progress
 
 | Day | Date | Milestone | Status |
 | :--- | :--- | :--- | :--- |
-| Day 1 | Dec 10, 2026 | Foundation, Docker/Postgres setup, dataset generator, docs, smoke tests | Partial / Blocked on Host Docker Virtualization |
-| Day 2 | Dec 11, 2026 | Incremental ingestion & source connectors | Pending |
+| Day 1 | Dec 10, 2026 | Foundation, Docker/Postgres setup, dataset generator, docs, smoke tests | Partial (Blocked on Host Docker Virtualization) |
+| Day 2 | Dec 11, 2026 | Incremental ingestion & source connectors | Completed locally (File-mode verified; PG integration skipped) |
 | Day 3 | Dec 12, 2026 | PySpark & Delta Lake medallion pipelines | Pending |
 | Day 4 | Dec 13, 2026 | Apache Airflow orchestration | Pending |
 | Day 5 | Dec 14, 2026 | PostgreSQL analytics warehouse & dbt dimensional models | Pending |
 | Day 6 | Dec 15, 2026 | Automated testing, monitoring & GitHub Actions CI | Pending |
 | Day 7 | Dec 16, 2026 | Benchmarks, final documentation & `v1.0.0` release | Pending |
 
-## Completed in Day 1
-- Created required directory structure, `.gitignore`, `.env.example`, `pyproject.toml`, `requirements.txt`, `Dockerfile`, and `docker-compose.yml` (`docker compose config -q` validated).
-- Created PostgreSQL schema initialization script (`sql/init/01_init_schemas_and_tables.sql`) with `raw_src`, `analytics_dw`, and `etl_audit` schemas.
-- Implemented centralized settings & structured JSON logging (`config/settings.py`, `config/logging_config.py`).
-- Implemented deterministic synthetic retail dataset generator (`scripts/generate_dataset.py`) and DB verification script (`scripts/init_db.py`).
-- Generated committed sample dataset in `data/sample/` (227 records, seed 42) and local 10K dataset in `data/raw/` (10,643 records, seed 42, gitignored).
-- Authored `ROADMAP.md`, `docs/architecture.md`, `docs/acceptance_checklist.md`, and `.agents/workflows/daily_lakehouse.md`.
-- Verified `ruff check .` (0 errors) and `pytest -m unit` (3/3 passed).
+## Completed in Day 2
+- Implemented custom ingestion exceptions (`ingestion/exceptions.py`) and explicit Pydantic v2 schema contracts (`ingestion/contracts.py`) with UTC timestamp normalization, `Decimal` currency precision (`ROUND_HALF_UP`), order total consistency checks, and `ENTITY_SPECS` registry.
+- Implemented incremental extraction connectors (`ingestion/adapters.py`): `CsvSourceAdapter`, `JsonlSourceAdapter`, `PostgresSourceAdapter`, and optional `RestApiSourceAdapter` (FX rates).
+- Implemented atomic JSON and PostgreSQL watermark/checkpoint stores (`ingestion/watermarks.py`: `JsonWatermarkStore`, `PostgresWatermarkStore`, `CompositeWatermarkStore`) with configurable late-arriving lookback windows.
+- Implemented idempotent raw landing writer with deduplication and dead-letter quarantine (`ingestion/landing.py`), pipeline orchestrator (`ingestion/pipeline.py`), and CLI (`ingestion/cli.py`).
+- Verified `ruff check .` (0 errors) and `pytest -m unit` (9/9 passed, including double-run idempotency, late-arriving updates, and strict/quarantine schema validation).
+- Executed consecutive CLI double-run on 10,643 synthetic records (`data/raw` -> `data/landing`): Run 1 landed all 10,643 records (`0` invalid); Run 2 extracted boundary lookback records and skipped 100% as duplicates (`records_new_or_updated: 0`).
 
-## Blocker Recorded (Day 1 Container Verification)
-- **Symptom**: `docker info` failed with `request returned 500 Internal Server Error ... //./pipe/dockerDesktopLinuxEngine/v1.55/info` and Docker Desktop could not start its Linux container engine.
-- **Exact Error** (`%LOCALAPPDATA%\Docker\log\host\com.docker.backend.exe.log`):
-  `starting engine: engine linux/wsl failed to start: checking preconditions: Virtual Machine Platform not enabled` / `No virtualization available`.
-- **Host Inspection**: `Win32_Processor` reported `VirtualizationFirmwareEnabled = False`, `SecondLevelAddressTranslationExtensions = False`, and `Win32_ComputerSystem` reported `HypervisorPresent = False`. No local PostgreSQL service is installed.
-- **Attempted Fixes**: Launched `Docker Desktop.exe`, ran `docker desktop start`, inspected backend logs and Windows virtualization state. Hardware/BIOS VT-x and Windows Virtual Machine Platform require host BIOS/admin configuration + reboot.
-- **Remaining Work for Container Verification**:
-  1. Enable CPU Virtualization (Intel VT-x) in BIOS/UEFI and enable Windows `Virtual Machine Platform` (or install PostgreSQL 16 locally on Windows).
-  2. Start PostgreSQL: `docker compose up -d postgres`
-  3. Verify schemas & tables: `python -m scripts.init_db`
-  4. Seed database & run integration smoke test: `python -m scripts.generate_dataset --scale 10000 --seed 42 --output-dir data/raw --seed-postgres` and `pytest -m integration`
+## Remaining Blocker (Host Virtualization for PostgreSQL Container)
+- **Exact Error**: `starting engine: engine linux/wsl failed to start: checking preconditions: Virtual Machine Platform not enabled` / `No virtualization available` (`VirtualizationFirmwareEnabled = False`).
+- **Impact**: `test_postgres_schemas_and_seed_smoke` and `test_postgres_incremental_ingestion_double_run` skip cleanly when PostgreSQL is unreachable (`9 passed, 2 skipped` in full `pytest`).
+- **Remaining Work**: Enable Intel VT-x + Virtual Machine Platform (or local PostgreSQL 16), start Postgres (`docker compose up -d postgres`), run `python -m scripts.init_db`, seed `raw_src`, and run `pytest -m integration`.

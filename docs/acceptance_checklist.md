@@ -12,10 +12,10 @@
 - [x] Git repo initialized and connected to GitHub remote (`FaizanAKhan786/enterprise-data-lakehouse`).
 
 ## Day 2 — Incremental Ingestion & Source Connectors (Dec 11)
-- [ ] CSV, JSONL, REST API, and PostgreSQL adapters implemented in `ingestion/`.
-- [ ] Pydantic schema contracts and ingestion metadata tracking.
-- [ ] Watermark/checkpoint persistence handling updates and late-arriving records.
-- [ ] Consecutive double-run test confirms zero duplicates.
+- [x] CSV, JSONL, REST API, and PostgreSQL adapters implemented in `ingestion/adapters.py`.
+- [x] Pydantic schema contracts and ingestion metadata tracking (`ingestion/contracts.py`, `ingestion/landing.py`).
+- [x] Watermark/checkpoint persistence handling updates and late-arriving records (`ingestion/watermarks.py`).
+- [x] Consecutive double-run test and CLI run confirm zero duplicates (`9 passed` unit tests; PG integration test skips while host virtualization is off).
 
 ## Day 3 — PySpark & Delta Lake Medallion Pipelines (Dec 12)
 - [ ] Genuine Bronze, Silver, and Gold Delta tables (`_delta_log` verified).
