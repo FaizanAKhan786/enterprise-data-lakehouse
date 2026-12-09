@@ -1,0 +1,36 @@
+# Enterprise Data Lakehouse & ETL Platform
+
+Production-style end-to-end data engineering platform implementing a Medallion Lakehouse (**PySpark + Delta Lake**), **PostgreSQL** operational source and analytics warehouse, **dbt-postgres** dimensional modeling, **Apache Airflow** orchestration, **pytest** quality gates, and **GitHub Actions** CI.
+
+> **Synthetic Data Notice:** All included sample and generated datasets (`customers`, `products`, `orders`, `order_items`, `payments`, `events`) are deterministically generated synthetic retail records for engineering demonstration and benchmarking—never real customer or company data.
+
+## Current Status (Day 1)
+See [ROADMAP.md](ROADMAP.md) and [PROJECT_STATUS.md](PROJECT_STATUS.md) for the seven-day delivery plan and current milestone status.
+
+## Quickstart (Day 1)
+
+```bash
+# 1. Configure local environment
+cp .env.example .env
+
+# 2. Start PostgreSQL container
+docker compose up -d postgres
+
+# 3. Create virtual environment & install dependencies
+python -m venv .venv
+# Windows PowerShell: .\.venv\Scripts\Activate.ps1
+# Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt
+
+# 4. Verify PostgreSQL schemas & tables
+python -m scripts.init_db
+
+# 5. Generate deterministic 10K synthetic dataset & seed raw_src tables
+python -m scripts.generate_dataset --scale 10000 --seed 42 --output-dir data/raw --seed-postgres
+
+# 6. Run Day 1 smoke tests
+pytest
+```
+
+## Architecture
+See [docs/architecture.md](docs/architecture.md) for the system flow diagram, storage layers, and idempotency design.

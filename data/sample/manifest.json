@@ -1,0 +1,23 @@
+{
+  "synthetic_data": true,
+  "disclaimer": "Deterministically generated synthetic retail/e-commerce dataset for engineering demonstration and benchmarking; not real company data.",
+  "seed": 42,
+  "requested_scale": 200,
+  "counts": {
+    "customers": 20,
+    "products": 15,
+    "orders": 40,
+    "order_items": 67,
+    "payments": 41,
+    "events": 44,
+    "total_records": 227
+  },
+  "files": {
+    "customers": "customers.csv",
+    "products": "products.csv",
+    "orders": "orders.csv",
+    "order_items": "order_items.csv",
+    "payments": "payments.jsonl",
+    "events": "events.jsonl"
+  }
+}

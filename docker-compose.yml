@@ -1,0 +1,63 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: lakehouse-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-lakehouse}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lakehouse_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-lakehouse_db}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./sql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-lakehouse} -d ${POSTGRES_DB:-lakehouse_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - lakehouse_net
+
+  etl-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: lakehouse-etl-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-local}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-lakehouse}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lakehouse_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-lakehouse_db}
+      POSTGRES_SRC_SCHEMA: ${POSTGRES_SRC_SCHEMA:-raw_src}
+      POSTGRES_DW_SCHEMA: ${POSTGRES_DW_SCHEMA:-analytics_dw}
+      POSTGRES_AUDIT_SCHEMA: ${POSTGRES_AUDIT_SCHEMA:-etl_audit}
+      LAKEHOUSE_BASE_DIR: /app/data
+      RAW_DATA_DIR: /app/data/raw
+      SAMPLE_DATA_DIR: /app/data/sample
+      BRONZE_DIR: /app/data/bronze
+      SILVER_DIR: /app/data/silver
+      GOLD_DIR: /app/data/gold
+      CHECKPOINT_DIR: /app/data/checkpoints
+    volumes:
+      - ./:/app
+    networks:
+      - lakehouse_net
+    profiles:
+      - tools
+
+volumes:
+  postgres_data:
+
+networks:
+  lakehouse_net:
+    driver: bridge

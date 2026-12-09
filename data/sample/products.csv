@@ -1,0 +1,16 @@
+product_id,sku,product_name,category,subcategory,brand,unit_price,cost_price,currency,is_active,created_at,updated_at
+6c6fa611-5ab3-4edf-ae59-5ed3a8b317fa,SKU-APP-00001,NorthPeak Outerwear Model 1,Apparel,Outerwear,NorthPeak,116.92,76.00,USD,True,2026-01-22T00:00:00+00:00,2026-03-04T00:00:00+00:00
+ba6c34ab-6712-403a-8f84-4fef1931e9ee,SKU-HOM-00002,BrewCraft Appliances Model 2,Home & Kitchen,Appliances,BrewCraft,207.12,99.42,USD,True,2026-01-07T00:00:00+00:00,2026-01-19T00:00:00+00:00
+474ebc19-2ef9-4276-ac00-6f6123e2fcb4,SKU-APP-00003,NorthPeak Outerwear Model 3,Apparel,Outerwear,NorthPeak,83.47,58.43,USD,True,2026-01-15T00:00:00+00:00,2026-03-07T00:00:00+00:00
+a6f2f7b8-0cf3-4b58-9910-8be58ce21ea3,SKU-OFF-00004,DeskFlow Ergonomics Model 4,Office,Ergonomics,DeskFlow,296.53,210.54,USD,True,2026-01-30T00:00:00+00:00,2026-03-19T00:00:00+00:00
+7b3a4e3e-7c52-4a17-a80a-c07a2a935d62,SKU-ELE-00005,VoltCore Accessories Model 5,Electronics,Accessories,VoltCore,78.98,54.50,USD,False,2026-01-06T00:00:00+00:00,2026-01-30T00:00:00+00:00
+c8b8d9c6-ed30-49cf-83e4-58fc63f2ae24,SKU-APP-00006,NorthPeak Outerwear Model 6,Apparel,Outerwear,NorthPeak,88.93,56.92,USD,True,2026-01-24T00:00:00+00:00,2026-03-15T00:00:00+00:00
+309d258c-27a0-43d7-bc96-7f79b7e99aca,SKU-HOM-00007,BrewCraft Appliances Model 7,Home & Kitchen,Appliances,BrewCraft,84.72,39.82,USD,True,2026-01-24T00:00:00+00:00,2026-02-27T00:00:00+00:00
+958ca9ba-0cd6-40c2-8ea2-622b504867ba,SKU-APP-00008,NorthPeak Outerwear Model 8,Apparel,Outerwear,NorthPeak,122.44,83.26,USD,True,2026-01-06T00:00:00+00:00,2026-01-09T00:00:00+00:00
+118a9d29-2f92-4996-99f1-95d014822f53,SKU-OFF-00009,DeskFlow Ergonomics Model 9,Office,Ergonomics,DeskFlow,50.75,34.51,USD,True,2026-01-13T00:00:00+00:00,2026-01-20T00:00:00+00:00
+98326856-9434-4a03-bf07-f81491d63f78,SKU-ELE-00010,SoundWave Audio Model 10,Electronics,Audio,SoundWave,203.85,114.16,USD,True,2026-01-19T00:00:00+00:00,2026-02-24T00:00:00+00:00
+ab73295b-344a-44b8-82c1-8a62ef48e8d5,SKU-SPO-00011,PulseGear Fitness Model 11,Sports,Fitness,PulseGear,59.84,31.12,USD,True,2026-01-05T00:00:00+00:00,2026-02-16T00:00:00+00:00
+c07a30f2-edd4-453b-90f0-fd0a750cab75,SKU-ELE-00012,SoundWave Audio Model 12,Electronics,Audio,SoundWave,51.33,31.82,USD,True,2026-01-19T00:00:00+00:00,2026-01-25T00:00:00+00:00
+21e8ac68-43e4-4caf-8181-a8cc369147eb,SKU-HOM-00013,BrewCraft Appliances Model 13,Home & Kitchen,Appliances,BrewCraft,223.98,154.55,USD,True,2026-01-12T00:00:00+00:00,2026-01-30T00:00:00+00:00
+4d71c366-b41b-4143-8b10-550cd5704f32,SKU-OFF-00014,DeskFlow Ergonomics Model 14,Office,Ergonomics,DeskFlow,343.83,230.37,USD,True,2026-01-17T00:00:00+00:00,2026-01-17T00:00:00+00:00
+a9d3d7c7-ee87-405e-8ca4-15ea8dfa6a56,SKU-ELE-00015,SoundWave Audio Model 15,Electronics,Audio,SoundWave,283.73,139.03,USD,True,2026-01-04T00:00:00+00:00,2026-03-01T00:00:00+00:00
