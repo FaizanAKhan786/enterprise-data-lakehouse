@@ -8,13 +8,13 @@
 
 | Day | Date | Milestone | Status |
 | :--- | :--- | :--- | :--- |
-| Day 1 | Dec 10, 2026 | Foundation, Docker/Postgres setup, dataset generator, docs, smoke tests | Partial (Blocked on Host Docker Virtualization) |
-| Day 2 | Dec 11, 2026 | Incremental ingestion & source connectors | Completed locally (File-mode verified; PG integration skipped) |
-| Day 3 | Dec 12, 2026 | PySpark & Delta Lake medallion pipelines | Pending |
-| Day 4 | Dec 13, 2026 | Apache Airflow orchestration | Pending |
-| Day 5 | Dec 14, 2026 | PostgreSQL analytics warehouse & dbt dimensional models | Pending |
-| Day 6 | Dec 15, 2026 | Automated testing, monitoring & GitHub Actions CI | Pending |
-| Day 7 | Dec 16, 2026 | Benchmarks, final documentation & `v1.0.0` release | Pending |
+| Day 1 | Dec 9, 2026 | Foundation, Docker/Postgres setup, dataset generator, docs, smoke tests | Partial (Blocked on Host Docker Virtualization) |
+| Day 2 | Dec 10, 2026 | Incremental ingestion & source connectors | Completed locally (File-mode verified; PG integration skipped) |
+| Day 3 | Dec 11, 2026 | PySpark & Delta Lake medallion pipelines | Pending |
+| Day 4 | Dec 12, 2026 | Apache Airflow orchestration | Pending |
+| Day 5 | Dec 13, 2026 | PostgreSQL analytics warehouse & dbt dimensional models | Pending |
+| Day 6 | Dec 14, 2026 | Automated testing, monitoring & GitHub Actions CI | Pending |
+| Day 7 | Dec 15, 2026 | Benchmarks, final documentation & `v1.0.0` release | Pending |
 
 ## Completed in Day 2
 - Implemented custom ingestion exceptions (`ingestion/exceptions.py`) and explicit Pydantic v2 schema contracts (`ingestion/contracts.py`) with UTC timestamp normalization, `Decimal` currency precision (`ROUND_HALF_UP`), order total consistency checks, and `ENTITY_SPECS` registry.
