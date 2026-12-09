@@ -1,0 +1,78 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# Environment variables & secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+secrets/
+
+# Generated data & lakehouse storage (keep data/sample/ tracked)
+data/raw/
+data/bronze/
+data/silver/
+data/gold/
+data/checkpoints/
+data/benchmark/
+*.parquet
+*.delta
+_delta_log/
+
+# Docker & local volumes
+postgres_data/
+pgdata/
+airflow/logs/
+airflow/plugins/*.pyc
+airflow/webserver_config.py
+*.pid
+
+# dbt
+dbt_project/target/
+dbt_project/dbt_packages/
+dbt_project/logs/
+dbt_project/profiles.yml
+
+# Logs & monitoring artifacts
+logs/
+*.log
+monitoring/reports/*.json
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo

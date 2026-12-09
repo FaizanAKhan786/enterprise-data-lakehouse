@@ -1,0 +1,15 @@
+{
+  "synthetic_data_disclaimer": "All datasets in this directory are deterministically generated synthetic retail records for engineering demonstration and benchmarking. Not real company data.",
+  "scale": "demo",
+  "seed": 42,
+  "generated_anchor_utc": "2026-12-01T09:00:00Z",
+  "entity_counts": {
+    "customers": 1200,
+    "products": 300,
+    "orders": 2500,
+    "order_items": 4543,
+    "payments": 2500,
+    "events": 3500
+  },
+  "total_records": 14543
+}

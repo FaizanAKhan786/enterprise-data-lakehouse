@@ -1,0 +1,52 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: lakehouse-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-lakehouse_db}
+      POSTGRES_USER: ${POSTGRES_USER:-lakehouse_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_dev_password}
+      TZ: ${TZ:-Asia/Qatar}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./sql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-lakehouse_user} -d ${POSTGRES_DB:-lakehouse_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  lakehouse-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: lakehouse-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-lakehouse_db}
+      POSTGRES_USER: ${POSTGRES_USER:-lakehouse_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_dev_password}
+      LAKEHOUSE_BASE_PATH: /app/data
+      RAW_DATA_PATH: /app/data/raw
+      SAMPLE_DATA_PATH: /app/data/sample
+      BRONZE_PATH: /app/data/bronze
+      SILVER_PATH: /app/data/silver
+      GOLD_PATH: /app/data/gold
+      CHECKPOINT_PATH: /app/data/checkpoints
+      TZ: ${TZ:-Asia/Qatar}
+    volumes:
+      - .:/app
+    profiles:
+      - tools
+
+volumes:
+  postgres_data:
+    name: lakehouse_postgres_data
