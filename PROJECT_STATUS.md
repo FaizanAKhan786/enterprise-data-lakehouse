@@ -20,9 +20,10 @@
 - Implemented custom ingestion exceptions (`ingestion/exceptions.py`) and explicit Pydantic v2 schema contracts (`ingestion/contracts.py`) with UTC timestamp normalization, `Decimal` currency precision (`ROUND_HALF_UP`), order total consistency checks, and `ENTITY_SPECS` registry.
 - Implemented incremental extraction connectors (`ingestion/adapters.py`): `CsvSourceAdapter`, `JsonlSourceAdapter`, `PostgresSourceAdapter`, and optional `RestApiSourceAdapter` (FX rates).
 - Implemented atomic JSON and PostgreSQL watermark/checkpoint stores (`ingestion/watermarks.py`: `JsonWatermarkStore`, `PostgresWatermarkStore`, `CompositeWatermarkStore`) with configurable late-arriving lookback windows.
-- Implemented idempotent raw landing writer with deduplication and dead-letter quarantine (`ingestion/landing.py`), pipeline orchestrator (`ingestion/pipeline.py`), and CLI (`ingestion/cli.py`).
-- Verified `ruff check .` (0 errors) and `pytest -m unit` (9/9 passed, including double-run idempotency, late-arriving updates, and strict/quarantine schema validation).
-- Executed consecutive CLI double-run on 10,643 synthetic records (`data/raw` -> `data/landing`): Run 1 landed all 10,643 records (`0` invalid); Run 2 extracted boundary lookback records and skipped 100% as duplicates (`records_new_or_updated: 0`).
+- Implemented idempotent raw landing writer with deduplication and dead-letter quarantine (`ingestion/landing.py`), pipeline orchestrator (`ingestion/pipeline.py`) with per-run JSON audit manifests (`_runs/<run_id>.json`), batched PostgreSQL cursor extraction, and CLI (`ingestion/cli.py`).
+- Implemented deterministic incremental delta & late-arriving batch simulator (`scripts/simulate_incremental_batch.py`).
+- Verified `ruff check .` (0 errors) and `pytest -m unit` (10/10 passed, including double-run idempotency, late-arriving updates, run manifests, and strict/quarantine schema validation).
+- Executed consecutive CLI runs on 10,643 base records + simulated delta (5 updated orders, 10 new orders/payments/events): Run 2 skipped 100% boundary duplicates (`records_new_or_updated: 0`); post-delta Run 3 ingested exact 15 order changes (landing total `2010`), 10 payments (`2068`), and 10 events (`2210`).
 
 ## Remaining Blocker (Host Virtualization for PostgreSQL Container)
 - **Exact Error**: `starting engine: engine linux/wsl failed to start: checking preconditions: Virtual Machine Platform not enabled` / `No virtualization available` (`VirtualizationFirmwareEnabled = False`).

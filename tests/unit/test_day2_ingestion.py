@@ -17,6 +17,7 @@ from ingestion.exceptions import SchemaValidationError, SourceConnectionError
 from ingestion.pipeline import IncrementalIngestionPipeline
 from ingestion.watermarks import JsonWatermarkStore, WatermarkState, compute_effective_since
 from scripts.generate_dataset import generate_dataset
+from scripts.simulate_incremental_batch import simulate_incremental_batch
 
 
 @pytest.mark.unit
@@ -258,3 +259,43 @@ def test_pipeline_schema_error_strict_and_quarantine(tmp_path: Path) -> None:
     assert res.records_invalid == 1
     assert res.records_valid == len(rows) - 1
     assert (quarantine_dir / "_quarantine" / "customers_q-1.jsonl").exists()
+
+
+@pytest.mark.unit
+def test_run_manifest_and_incremental_simulator(tmp_path: Path) -> None:
+    src_dir = tmp_path / "src"
+    land_dir = tmp_path / "land"
+    ckpt_path = tmp_path / "ckpt.json"
+
+    manifest = generate_dataset(output_dir=src_dir, total_scale=200, seed=42)
+    pipeline = IncrementalIngestionPipeline.from_settings(
+        source_mode="files",
+        source_dir=src_dir,
+        landing_dir=land_dir,
+        checkpoint_path=ckpt_path,
+        lookback_minutes=60,
+    )
+
+    pipeline.run(run_id="sim-run-1")
+    run1_manifest = json.loads((land_dir / "_runs" / "sim-run-1.json").read_text(encoding="utf-8"))
+    assert run1_manifest["status"] == "succeeded"
+    assert run1_manifest["records_written"] == manifest["counts"]["total_records"]
+
+    sim_summary = simulate_incremental_batch(
+        source_dir=src_dir,
+        updates_count=3,
+        new_orders_count=5,
+        seed=99,
+    )
+    assert sim_summary["updated_orders"] == 3
+    assert sim_summary["new_orders"] == 5
+
+    run2_by_entity = {r.entity_name: r for r in pipeline.run(run_id="sim-run-2")}
+    assert run2_by_entity["orders"].records_new_or_updated == 8
+    assert run2_by_entity["orders"].total_landing_records == manifest["counts"]["orders"] + 5
+    assert run2_by_entity["payments"].records_new_or_updated == 5
+    assert run2_by_entity["events"].records_new_or_updated == 5
+
+    # Run 3 immediately after -> 0 changes
+    run3_by_entity = {r.entity_name: r for r in pipeline.run(run_id="sim-run-3")}
+    assert all(r.records_new_or_updated == 0 for r in run3_by_entity.values())

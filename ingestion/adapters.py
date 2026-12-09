@@ -116,9 +116,10 @@ class PostgresSourceAdapter(SourceAdapter):
 
     source_type = "postgres"
 
-    def __init__(self, dsn: str, schema: str = "raw_src") -> None:
+    def __init__(self, dsn: str, schema: str = "raw_src", batch_size: int = 5000) -> None:
         self.dsn = dsn
         self.schema = schema
+        self.batch_size = batch_size
 
     def extract(self, entity_name: str, since: datetime | None = None) -> list[dict[str, Any]]:
         spec = ENTITY_SPECS.get(entity_name)
@@ -143,7 +144,13 @@ class PostgresSourceAdapter(SourceAdapter):
                             (since.astimezone(UTC),),
                         )
                     columns = [desc.name for desc in cur.description or ()]
-                    return [dict(zip(columns, row, strict=True)) for row in cur.fetchall()]
+                    rows: list[dict[str, Any]] = []
+                    while True:
+                        batch = cur.fetchmany(self.batch_size)
+                        if not batch:
+                            break
+                        rows.extend(dict(zip(columns, row, strict=True)) for row in batch)
+                    return rows
         except psycopg.Error as exc:
             raise SourceConnectionError(
                 f"PostgreSQL extraction failed for {table_ref}: {exc}"

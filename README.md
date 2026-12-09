@@ -32,6 +32,10 @@ python -m scripts.generate_dataset --scale 10000 --seed 42 --output-dir data/raw
 python -m ingestion.cli --source-mode files --source-dir data/raw --landing-dir data/landing
 python -m ingestion.cli --source-mode files --source-dir data/raw --landing-dir data/landing
 
+# Optional: simulate late-arriving updates and new records, then ingest delta
+python -m scripts.simulate_incremental_batch --source-dir data/raw --updates 5 --new-orders 10
+python -m ingestion.cli --source-mode files --source-dir data/raw --landing-dir data/landing
+
 # 7. Run unit & integration tests
 pytest
 ```

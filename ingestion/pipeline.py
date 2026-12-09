@@ -116,6 +116,33 @@ class IncrementalIngestionPipeline:
             audit_postgres_dsn=postgres_dsn,
         )
 
+    def _write_local_run_manifest(
+        self,
+        run_id: str,
+        status: str,
+        started_at: datetime,
+        finished_at: datetime | None,
+        records_read: int,
+        records_written: int,
+        error_message: str | None = None,
+        metadata: dict[str, Any] | None = None,
+    ) -> None:
+        runs_dir = self.landing_writer.landing_dir / "_runs"
+        runs_dir.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "run_id": run_id,
+            "pipeline_name": self.pipeline_name,
+            "stage": "ingestion",
+            "status": status,
+            "started_at": started_at.isoformat(),
+            "finished_at": finished_at.isoformat() if finished_at else None,
+            "records_read": records_read,
+            "records_written": records_written,
+            "error_message": error_message,
+            "metadata": metadata or {},
+        }
+        (runs_dir / f"{run_id}.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
+
     def _record_pipeline_run(
         self,
         run_id: str,
@@ -127,6 +154,16 @@ class IncrementalIngestionPipeline:
         error_message: str | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> None:
+        self._write_local_run_manifest(
+            run_id=run_id,
+            status=status,
+            started_at=started_at,
+            finished_at=finished_at,
+            records_read=records_read,
+            records_written=records_written,
+            error_message=error_message,
+            metadata=metadata,
+        )
         if not self.audit_postgres_dsn:
             return
         try:
