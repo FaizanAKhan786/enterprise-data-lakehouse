@@ -36,7 +36,10 @@ python -m ingestion.cli --source-mode files --source-dir data/raw --landing-dir 
 python -m scripts.simulate_incremental_batch --source-dir data/raw --updates 5 --new-orders 10
 python -m ingestion.cli --source-mode files --source-dir data/raw --landing-dir data/landing
 
-# 7. Run unit & integration tests
+# 7. Run Day 3 PySpark + Delta Lake medallion pipeline (Bronze -> Silver -> Gold)
+python -m spark_jobs.cli --stage all
+
+# 8. Run unit & integration tests
 pytest
 ```
 

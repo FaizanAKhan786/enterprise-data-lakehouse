@@ -18,10 +18,11 @@
 - [x] Consecutive double-run test and CLI run confirm zero duplicates (`9 passed` unit tests; PG integration test skips while host virtualization is off).
 
 ## Day 3 — PySpark & Delta Lake Medallion Pipelines (Dec 11)
-- [ ] Genuine Bronze, Silver, and Gold Delta tables (`_delta_log` verified).
-- [ ] Explicit schemas, null handling, decimal currency precision, UTC timestamps, deduplication.
-- [ ] Gold aggregates: revenue, daily orders, CLV, product sales.
-- [ ] Automated Delta inspection & upsert idempotency tests pass.
+- [x] Compatible PySpark (`3.5.3`) + Delta Lake (`3.2.1`) + OpenJDK 17 runtime configured in `.venv`, `requirements.txt`, and `Dockerfile`.
+- [x] Genuine Bronze, Silver, and Gold Delta tables (`_delta_log` verified) in `spark_jobs/bronze.py`, `spark_jobs/silver.py`, `spark_jobs/gold.py`.
+- [x] Explicit schemas, null handling, `Decimal(12,2)` currency precision, UTC timestamps, deduplication, and quarantine (`silver/_quarantine`).
+- [x] Gold aggregates: `daily_orders`, `revenue_summary`, `customer_lifetime_value`, `product_sales`.
+- [x] Automated Delta inspection, reconciliation, quarantine, and `MERGE` idempotency tests pass (`tests/unit/test_day3_delta_medallion.py`).
 
 ## Day 4 — Apache Airflow Orchestration (Dec 12)
 - [ ] Airflow integrated in Docker Compose.
