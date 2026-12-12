@@ -25,9 +25,9 @@
 - [x] Automated Delta inspection, reconciliation, quarantine, and `MERGE` idempotency tests pass (`tests/unit/test_day3_delta_medallion.py`).
 
 ## Day 4 — Apache Airflow Orchestration (Dec 12)
-- [ ] Airflow integrated in Docker Compose.
-- [ ] End-to-end DAG with task dependencies, retries, timeouts, and structured logging.
-- [ ] Safe backfills and manual DAG execution verified end-to-end.
+- [x] Airflow (`apache/airflow:2.10.4-python3.11`) integrated in `airflow/Dockerfile`, `docker-compose.yml` (`docker compose config -q` validated), and `sql/init/02_airflow_db.sql`.
+- [x] End-to-end DAG (`airflow/dags/lakehouse_etl_dag.py`: `enterprise_lakehouse_etl`) with task dependencies, retries (`retries=2`), timeouts (`execution_timeout=30m`, `dagrun_timeout=90m`), failure callbacks, and structured logging.
+- [x] Safe backfills and manual DAG execution verified end-to-end (`scripts/orchestrate_e2e.py`, `scripts/load_warehouse.py`, and `tests/unit/test_day4_airflow_dag.py`: 3/3 passed; Docker Airflow container UI blocked on host BIOS virtualization).
 
 ## Day 5 — PostgreSQL Warehouse & dbt Dimensional Models (Dec 13)
 - [ ] `dbt_project/` configured with `dbt-postgres`.

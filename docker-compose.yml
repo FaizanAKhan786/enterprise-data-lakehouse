@@ -1,3 +1,50 @@
+x-airflow-common: &airflow-common
+  build:
+    context: .
+    dockerfile: airflow/Dockerfile
+  environment: &airflow-common-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER:-lakehouse}:${POSTGRES_PASSWORD:-lakehouse_dev_password}@postgres:5432/airflow_db
+    AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:-46BKJoQYlPPOexq0OhDZnIlNepKFf87WFwLbfzqDDho=}
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "False"
+    AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+    AIRFLOW__API__AUTH_BACKENDS: airflow.api.auth.backend.basic_auth,airflow.api.auth.backend.session
+    AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "False"
+    PYTHONPATH: /opt/lakehouse
+    ENVIRONMENT: ${ENVIRONMENT:-local}
+    LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    LOG_FORMAT: ${LOG_FORMAT:-json}
+    POSTGRES_HOST: postgres
+    POSTGRES_PORT: 5432
+    POSTGRES_USER: ${POSTGRES_USER:-lakehouse}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lakehouse_dev_password}
+    POSTGRES_DB: ${POSTGRES_DB:-lakehouse_db}
+    POSTGRES_SRC_SCHEMA: ${POSTGRES_SRC_SCHEMA:-raw_src}
+    POSTGRES_DW_SCHEMA: ${POSTGRES_DW_SCHEMA:-analytics_dw}
+    POSTGRES_AUDIT_SCHEMA: ${POSTGRES_AUDIT_SCHEMA:-etl_audit}
+    LAKEHOUSE_BASE_DIR: /opt/lakehouse/data
+    RAW_DATA_DIR: /opt/lakehouse/data/raw
+    SAMPLE_DATA_DIR: /opt/lakehouse/data/sample
+    BRONZE_DIR: /opt/lakehouse/data/bronze
+    SILVER_DIR: /opt/lakehouse/data/silver
+    GOLD_DIR: /opt/lakehouse/data/gold
+    CHECKPOINT_DIR: /opt/lakehouse/data/checkpoints
+  volumes:
+    - ./airflow/dags:/opt/airflow/dags
+    - ./airflow/logs:/opt/airflow/logs
+    - ./config:/opt/lakehouse/config
+    - ./ingestion:/opt/lakehouse/ingestion
+    - ./spark_jobs:/opt/lakehouse/spark_jobs
+    - ./scripts:/opt/lakehouse/scripts
+    - ./sql:/opt/lakehouse/sql
+    - ./monitoring:/opt/lakehouse/monitoring
+    - ./data:/opt/lakehouse/data
+  depends_on:
+    postgres:
+      condition: service_healthy
+  networks:
+    - lakehouse_net
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -54,6 +101,53 @@ services:
       - lakehouse_net
     profiles:
       - tools
+
+  airflow-init:
+    <<: *airflow-common
+    container_name: lakehouse-airflow-init
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        airflow db migrate &&
+        airflow users create \
+          --username "${_AIRFLOW_WWW_USER_USERNAME:-airflow}" \
+          --password "${_AIRFLOW_WWW_USER_PASSWORD:-airflow}" \
+          --firstname Lakehouse \
+          --lastname Admin \
+          --role Admin \
+          --email admin@lakehouse.local || true
+    restart: "no"
+
+  airflow-webserver:
+    <<: *airflow-common
+    container_name: lakehouse-airflow-webserver
+    command: webserver
+    ports:
+      - "${AIRFLOW_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  airflow-scheduler:
+    <<: *airflow-common
+    container_name: lakehouse-airflow-scheduler
+    command: scheduler
+    depends_on:
+      postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
 
 volumes:
   postgres_data:

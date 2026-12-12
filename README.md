@@ -39,7 +39,13 @@ python -m ingestion.cli --source-mode files --source-dir data/raw --landing-dir 
 # 7. Run Day 3 PySpark + Delta Lake medallion pipeline (Bronze -> Silver -> Gold)
 python -m spark_jobs.cli --stage all
 
-# 8. Run unit & integration tests
+# 8. Run Day 4 End-to-End Orchestration (Airflow in Docker, or local E2E DAG runner)
+# With Docker virtualization enabled:
+#   docker compose up -d postgres airflow-init airflow-webserver airflow-scheduler
+# Local sequential DAG task runner (staging export or PostgreSQL):
+python -m scripts.orchestrate_e2e --skip-postgres --logical-date 2026-12-12
+
+# 9. Run unit & integration tests
 pytest
 ```
 
