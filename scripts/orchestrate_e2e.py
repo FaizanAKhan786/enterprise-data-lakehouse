@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
+import subprocess
+import sys
 import time
 import uuid
 from dataclasses import asdict, dataclass
@@ -149,6 +152,60 @@ def task_warehouse_load(
         "total_rows_loaded": sum(item.rows_loaded for item in loaded),
         "tables": [item.to_dict() for item in loaded],
     }
+
+
+def task_dbt_build(
+    project_dir: Path = Path("dbt_project"),
+    profiles_dir: Path = Path("dbt_project"),
+    run_freshness: bool = True,
+) -> dict[str, Any]:
+    """Execute dbt source freshness and dbt build against PostgreSQL warehouse."""
+    logger = get_logger(__name__)
+    dbt_bin = shutil.which("dbt")
+    if dbt_bin is None:
+        candidate = Path(sys.executable).parent / ("dbt.exe" if sys.platform == "win32" else "dbt")
+        dbt_bin = str(candidate) if candidate.exists() else "dbt"
+
+    commands: list[list[str]] = []
+    if run_freshness:
+        commands.append(
+            [
+                dbt_bin,
+                "source",
+                "freshness",
+                "--project-dir",
+                str(project_dir),
+                "--profiles-dir",
+                str(profiles_dir),
+            ]
+        )
+    commands.append(
+        [
+            dbt_bin,
+            "build",
+            "--project-dir",
+            str(project_dir),
+            "--profiles-dir",
+            str(profiles_dir),
+        ]
+    )
+
+    outputs: list[dict[str, Any]] = []
+    for cmd in commands:
+        proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        outputs.append(
+            {
+                "command": " ".join(cmd),
+                "returncode": proc.returncode,
+                "stdout_tail": proc.stdout[-1000:],
+            }
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(
+                f"dbt command failed ({proc.returncode}): {proc.stdout}\n{proc.stderr}"
+            )
+    logger.info("dag_dbt_build_completed", commands_run=len(commands))
+    return {"commands": outputs}
 
 
 def task_data_quality_gate(

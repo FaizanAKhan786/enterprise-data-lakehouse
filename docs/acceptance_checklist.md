@@ -22,18 +22,18 @@
 - [x] Genuine Bronze, Silver, and Gold Delta tables (`_delta_log` verified) in `spark_jobs/bronze.py`, `spark_jobs/silver.py`, `spark_jobs/gold.py`.
 - [x] Explicit schemas, null handling, `Decimal(12,2)` currency precision, UTC timestamps, deduplication, and quarantine (`silver/_quarantine`).
 - [x] Gold aggregates: `daily_orders`, `revenue_summary`, `customer_lifetime_value`, `product_sales`.
-- [x] Automated Delta inspection, reconciliation, quarantine, and `MERGE` idempotency tests pass (`tests/unit/test_day3_delta_medallion.py`).
+- [x] Automated Delta inspection, reconciliation, quarantine, and `MERGE` idempotency tests pass (`tests/unit/test_delta_medallion.py`).
 
 ## Day 4 — Apache Airflow Orchestration (Dec 12)
 - [x] Airflow (`apache/airflow:2.10.4-python3.11`) integrated in `airflow/Dockerfile`, `docker-compose.yml` (`docker compose config -q` validated), and `sql/init/02_airflow_db.sql`.
 - [x] End-to-end DAG (`airflow/dags/lakehouse_etl_dag.py`: `enterprise_lakehouse_etl`) with task dependencies, retries (`retries=2`), timeouts (`execution_timeout=30m`, `dagrun_timeout=90m`), failure callbacks, and structured logging.
-- [x] Safe backfills and manual DAG execution verified end-to-end (`scripts/orchestrate_e2e.py`, `scripts/load_warehouse.py`, and `tests/unit/test_day4_airflow_dag.py`: 3/3 passed; Docker Airflow container UI blocked on host BIOS virtualization).
+- [x] Safe backfills and manual DAG execution verified end-to-end (`scripts/orchestrate_e2e.py`, `scripts/load_warehouse.py`, and `tests/unit/test_airflow_dag.py`: 3/3 passed; Docker Airflow container UI blocked on host BIOS virtualization).
 
 ## Day 5 — PostgreSQL Warehouse & dbt Dimensional Models (Dec 13)
-- [ ] `dbt_project/` configured with `dbt-postgres`.
-- [ ] Models: staging + `dim_customers`, `dim_products`, `dim_date`, `fact_orders`.
-- [ ] dbt schema tests (`unique`, `not_null`, `relationships`, `accepted_values`) + `sql/` analytical queries.
-- [ ] `dbt build` passes cleanly.
+- [x] `dbt_project/` configured with `dbt-postgres` (`dbt_project.yml`, `profiles.yml` via env vars).
+- [x] Models: 5 staging views + `dim_customers`, `dim_products`, `dim_date`, `fact_orders`.
+- [x] dbt schema tests (`unique`, `not_null`, `relationships`, `accepted_values`), singular reconciliation tests, source freshness checks (`sources.yml`), and 4 analytical SQL queries (`sql/analytics/`).
+- [x] `dbt parse` and manifest/SQL unit tests (`tests/unit/test_dbt_models.py`) pass cleanly (`dbt build` integration test in `tests/integration/test_dbt_postgres_build.py` awaits live PostgreSQL).
 
 ## Day 6 — Automated Testing, Monitoring & CI (Dec 14)
 - [ ] Comprehensive unit & integration tests (missing records, schema errors, duplicate loads, recovery).

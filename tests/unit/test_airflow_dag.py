@@ -134,6 +134,7 @@ def test_airflow_dag_syntax_schedule_retries_and_dependencies() -> None:
         "silver_delta_transform",
         "gold_delta_aggregate",
         "warehouse_load",
+        "dbt_build",
         "data_quality_gate",
     ]
     assert list(tasks.keys()) == expected_order

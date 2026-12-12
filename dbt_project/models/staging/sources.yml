@@ -1,0 +1,45 @@
+version: 2
+
+sources:
+  - name: warehouse_staging
+    schema: "{{ env_var('POSTGRES_DW_SCHEMA', 'analytics_dw') }}"
+    description: "Curated Silver and Gold tables loaded from Delta Lake into PostgreSQL."
+    tables:
+      - name: stg_customers
+        description: "Deduplicated Silver customer records."
+        loaded_at_field: updated_at
+        freshness:
+          warn_after: { count: 24, period: hour }
+          error_after: { count: 72, period: hour }
+      - name: stg_products
+        description: "Deduplicated Silver product catalog records."
+        loaded_at_field: updated_at
+        freshness:
+          warn_after: { count: 24, period: hour }
+          error_after: { count: 72, period: hour }
+      - name: stg_orders
+        description: "Deduplicated Silver order headers."
+        loaded_at_field: updated_at
+        freshness:
+          warn_after: { count: 24, period: hour }
+          error_after: { count: 72, period: hour }
+      - name: stg_order_items
+        description: "Deduplicated Silver order line items."
+        loaded_at_field: updated_at
+        freshness:
+          warn_after: { count: 24, period: hour }
+          error_after: { count: 72, period: hour }
+      - name: stg_payments
+        description: "Deduplicated Silver payment transactions."
+        loaded_at_field: updated_at
+        freshness:
+          warn_after: { count: 24, period: hour }
+          error_after: { count: 72, period: hour }
+      - name: gold_daily_orders
+        description: "Gold daily orders aggregate snapshot."
+      - name: gold_revenue_summary
+        description: "Gold monthly country revenue aggregate snapshot."
+      - name: gold_customer_lifetime_value
+        description: "Gold customer 360 LTV snapshot."
+      - name: gold_product_sales
+        description: "Gold product sales performance snapshot."

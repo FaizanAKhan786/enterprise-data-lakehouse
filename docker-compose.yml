@@ -37,6 +37,7 @@ x-airflow-common: &airflow-common
     - ./spark_jobs:/opt/lakehouse/spark_jobs
     - ./scripts:/opt/lakehouse/scripts
     - ./sql:/opt/lakehouse/sql
+    - ./dbt_project:/opt/lakehouse/dbt_project
     - ./monitoring:/opt/lakehouse/monitoring
     - ./data:/opt/lakehouse/data
   depends_on:

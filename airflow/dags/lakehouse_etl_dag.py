@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from airflow.models.param import Param
@@ -13,6 +14,7 @@ from config import configure_logging, get_logger, get_settings
 from scripts.orchestrate_e2e import (
     build_deterministic_run_id,
     task_data_quality_gate,
+    task_dbt_build,
     task_incremental_ingestion,
     task_medallion_stage,
     task_preflight_check,
@@ -129,6 +131,16 @@ def _run_warehouse_load(**context: Any) -> dict[str, Any]:
     )
 
 
+def _run_dbt_build(**context: Any) -> dict[str, Any]:
+    settings = get_settings()
+    configure_logging(settings.log_level, settings.log_format)
+    return task_dbt_build(
+        project_dir=Path("/opt/lakehouse/dbt_project"),
+        profiles_dir=Path("/opt/lakehouse/dbt_project"),
+        run_freshness=True,
+    )
+
+
 def _run_quality_gate(**context: Any) -> dict[str, Any]:
     settings = get_settings()
     configure_logging(settings.log_level, settings.log_format)
@@ -197,6 +209,11 @@ with DAG(
         python_callable=_run_warehouse_load,
     )
 
+    dbt_build = PythonOperator(
+        task_id="dbt_build",
+        python_callable=_run_dbt_build,
+    )
+
     data_quality_gate = PythonOperator(
         task_id="data_quality_gate",
         python_callable=_run_quality_gate,
@@ -209,5 +226,6 @@ with DAG(
         >> silver_delta_transform
         >> gold_delta_aggregate
         >> warehouse_load
+        >> dbt_build
         >> data_quality_gate
     )

@@ -17,4 +17,6 @@ RUN pip install --no-cache-dir \
     "structlog>=24.1.0" \
     "pyyaml>=6.0.1" \
     "pyspark==3.5.3" \
-    "delta-spark==3.2.1"
+    "delta-spark==3.2.1" \
+    "dbt-core>=1.8.0" \
+    "dbt-postgres>=1.8.0"
