@@ -1,0 +1,8 @@
+{
+  "environment": "dev",
+  "adlsAccountEndpoint": "https://stretaildatalakehousedev.dfs.core.windows.net",
+  "keyVaultBaseUrl": "https://kv-lakehouse-dev.vault.azure.net/",
+  "pgHost": "pg-retail-src-dev.postgres.database.azure.com",
+  "pgDatabase": "lakehouse_db",
+  "databricksWorkspaceUrl": "https://adb-dev.azuredatabricks.net"
+}

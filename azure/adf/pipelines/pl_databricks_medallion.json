@@ -1,0 +1,54 @@
+{
+  "name": "pl_databricks_medallion",
+  "type": "Microsoft.DataFactory/factories/pipelines",
+  "properties": {
+    "description": "Executes Azure Databricks Bronze -> Silver -> Gold Delta notebooks and exports consistent Snowflake Parquet snapshot.",
+    "parameters": {
+      "environment": { "type": "string", "defaultValue": "dev" },
+      "runId": { "type": "string" }
+    },
+    "activities": [
+      {
+        "name": "DatabricksBronzeAutoLoader",
+        "type": "DatabricksNotebook",
+        "linkedServiceName": { "referenceName": "ls_databricks", "type": "LinkedServiceReference" },
+        "policy": { "timeout": "0.02:00:00", "retry": 2, "retryIntervalInSeconds": 60 },
+        "typeProperties": {
+          "notebookPath": "/Repos/enterprise-data-lakehouse/databricks/notebooks/01_bronze_autoloader",
+          "baseParameters": {
+            "env": { "value": "@pipeline().parameters.environment", "type": "Expression" },
+            "run_id": { "value": "@pipeline().parameters.runId", "type": "Expression" }
+          }
+        }
+      },
+      {
+        "name": "DatabricksSilverConformance",
+        "type": "DatabricksNotebook",
+        "dependsOn": [{ "activity": "DatabricksBronzeAutoLoader", "dependencyConditions": ["Succeeded"] }],
+        "linkedServiceName": { "referenceName": "ls_databricks", "type": "LinkedServiceReference" },
+        "policy": { "timeout": "0.02:00:00", "retry": 2, "retryIntervalInSeconds": 60 },
+        "typeProperties": {
+          "notebookPath": "/Repos/enterprise-data-lakehouse/databricks/notebooks/02_silver_conformance",
+          "baseParameters": {
+            "env": { "value": "@pipeline().parameters.environment", "type": "Expression" },
+            "run_id": { "value": "@pipeline().parameters.runId", "type": "Expression" }
+          }
+        }
+      },
+      {
+        "name": "DatabricksGoldAnalyticsAndExport",
+        "type": "DatabricksNotebook",
+        "dependsOn": [{ "activity": "DatabricksSilverConformance", "dependencyConditions": ["Succeeded"] }],
+        "linkedServiceName": { "referenceName": "ls_databricks", "type": "LinkedServiceReference" },
+        "policy": { "timeout": "0.02:00:00", "retry": 2, "retryIntervalInSeconds": 60 },
+        "typeProperties": {
+          "notebookPath": "/Repos/enterprise-data-lakehouse/databricks/notebooks/03_gold_analytics",
+          "baseParameters": {
+            "env": { "value": "@pipeline().parameters.environment", "type": "Expression" },
+            "run_id": { "value": "@pipeline().parameters.runId", "type": "Expression" }
+          }
+        }
+      }
+    ]
+  }
+}

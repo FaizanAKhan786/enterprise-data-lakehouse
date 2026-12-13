@@ -1,0 +1,27 @@
+{
+  "name": "ls_databricks",
+  "type": "Microsoft.DataFactory/factories/linkedservices",
+  "properties": {
+    "description": "Azure Databricks workspace linked service using Managed Identity + ephemeral job cluster.",
+    "type": "AzureDatabricks",
+    "typeProperties": {
+      "domain": "@{linkedService().databricksWorkspaceUrl}",
+      "authentication": "MSI",
+      "workspaceResourceId": "@{linkedService().databricksResourceId}",
+      "newClusterNodeType": "Standard_DS3_v2",
+      "newClusterNumWorkers": "1:4",
+      "newClusterVersion": "15.4.x-scala2.12",
+      "newClusterSparkEnvVars": {
+        "PYSPARK_PYTHON": "/databricks/python3/bin/python3"
+      },
+      "newClusterCustomTags": {
+        "project": "enterprise-retail-lakehouse",
+        "managed_by": "adf"
+      }
+    },
+    "parameters": {
+      "databricksWorkspaceUrl": { "type": "string", "defaultValue": "https://adb-0000000000000000.0.azuredatabricks.net" },
+      "databricksResourceId": { "type": "string", "defaultValue": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-lakehouse-dev/providers/Microsoft.Databricks/workspaces/dbw-lakehouse-dev" }
+    }
+  }
+}

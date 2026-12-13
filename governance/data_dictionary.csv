@@ -1,0 +1,14 @@
+layer,table_name,column_name,data_type,classification,nullable,description,lineage_source
+silver,customers,customer_id,STRING,INTERNAL,false,Surrogate/natural UUID primary key,raw_src.customers.customer_id
+silver,customers,email,STRING,PII_CONFIDENTIAL,false,Normalized lowercase customer email (UC masked for non-privileged roles),raw_src.customers.email
+silver,customers,email_sha256,STRING,PSEUDONYMIZED,false,Deterministic SHA-256 digest for privacy-safe joins,derived:sha2(email)
+silver,customers,email_masked,STRING,INTERNAL,false,Display-safe masked email (e.g. a***@domain),derived:regexp_replace(email)
+silver,customers,country,STRING,INTERNAL,false,ISO-2 country code uppercase,raw_src.customers.country
+silver,customers,is_deleted,BOOLEAN,INTERNAL,false,Soft-delete tombstone flag propagated by MERGE,raw_src.customers.is_deleted
+silver,orders,order_id,STRING,INTERNAL,false,Unique order identifier,raw_src.orders.order_id
+silver,orders,total_amount,DECIMAL(12_2),FINANCIAL,false,Subtotal minus discount plus tax,raw_src.orders.total_amount
+silver,orders,order_date,DATE,INTERNAL,false,UTC calendar date of order_timestamp,derived:to_date(order_timestamp)
+gold,daily_orders,total_revenue,DECIMAL(14_2),FINANCIAL,false,Daily gross order revenue by channel and status,silver.orders
+gold,customer_lifetime_value,lifetime_net_spend,DECIMAL(14_2),FINANCIAL,false,Non-cancelled cumulative spend per customer,silver.orders+silver.customers
+gold,product_sales,estimated_gross_profit,DECIMAL(14_2),FINANCIAL,false,Net item revenue minus estimated COGS,silver.order_items+silver.products
+gold,payment_reconciliation,variance_amount,DECIMAL(14_2),FINANCIAL,false,Order total minus captured payment minus refunded adjustment,silver.orders+silver.payments

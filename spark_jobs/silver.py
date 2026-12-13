@@ -1,4 +1,4 @@
-"""Silver Delta Lake transformation job: cleansing, typing, validation, deduplication."""
+"""Silver Delta Lake transformation job: cleansing, typing, PII masking, validation, MERGE."""
 
 from __future__ import annotations
 
@@ -10,10 +10,10 @@ from typing import Any
 from delta.tables import DeltaTable
 from pyspark.sql import DataFrame, SparkSession, Window
 from pyspark.sql import functions as F
-from pyspark.sql.types import DecimalType, IntegerType
+from pyspark.sql.types import BooleanType, DecimalType, IntegerType
 
 from config import get_logger
-from ingestion.contracts import CORE_ENTITIES, ENTITY_SPECS
+from ingestion.contracts import CORE_ENTITIES, ENTITY_SPECS, VALID_CURRENCY_CODES
 
 MONEY_TYPE = DecimalType(12, 2)
 
@@ -48,10 +48,21 @@ def _dedupe_silver(df: DataFrame, primary_key: str, watermark_col: str) -> DataF
     )
 
 
+def _safe_is_deleted(df: DataFrame) -> Any:
+    if "is_deleted" in df.columns:
+        return F.coalesce(F.col("is_deleted").cast(BooleanType()), F.lit(False))
+    return F.lit(False)
+
+
 def _transform_customers(df: DataFrame) -> tuple[DataFrame, DataFrame, str | None]:
+    normalized_email = F.lower(F.trim(F.col("email")))
     typed = df.select(
         F.trim(F.col("customer_id")).alias("customer_id"),
-        F.lower(F.trim(F.col("email"))).alias("email"),
+        normalized_email.alias("email"),
+        F.sha2(normalized_email, 256).alias("email_sha256"),
+        F.regexp_replace(normalized_email, r"(^[^@]{1,2})[^@]*(@.*$)", r"$1***$2").alias(
+            "email_masked"
+        ),
         F.trim(F.col("first_name")).alias("first_name"),
         F.trim(F.col("last_name")).alias("last_name"),
         F.upper(F.trim(F.col("country"))).alias("country"),
@@ -59,6 +70,7 @@ def _transform_customers(df: DataFrame) -> tuple[DataFrame, DataFrame, str | Non
         F.lower(F.trim(F.col("segment"))).alias("segment"),
         F.to_date(F.col("signup_date")).alias("signup_date"),
         F.coalesce(F.col("is_active"), F.lit(True)).alias("is_active"),
+        _safe_is_deleted(df).alias("is_deleted"),
         F.to_timestamp(F.col("created_at")).alias("created_at"),
         F.to_timestamp(F.col("updated_at")).alias("updated_at"),
         F.current_timestamp().alias("_silver_updated_at"),
@@ -71,7 +83,13 @@ def _transform_customers(df: DataFrame) -> tuple[DataFrame, DataFrame, str | Non
         & F.col("created_at").isNotNull()
         & F.col("updated_at").isNotNull()
     )
-    return typed.filter(valid_cond), typed.filter(~valid_cond), None
+    invalid = typed.filter(~valid_cond).withColumn(
+        "_rejection_reason",
+        F.when(F.col("customer_id").isNull() | (F.length("customer_id") == 0), F.lit("missing_customer_id"))
+        .when(~F.col("email").contains("@"), F.lit("invalid_email"))
+        .otherwise(F.lit("invalid_dates_or_timestamps")),
+    )
+    return typed.filter(valid_cond), invalid, None
 
 
 def _transform_products(df: DataFrame) -> tuple[DataFrame, DataFrame, str | None]:
@@ -94,11 +112,18 @@ def _transform_products(df: DataFrame) -> tuple[DataFrame, DataFrame, str | None
     valid_cond = (
         F.col("product_id").isNotNull()
         & F.col("sku").isNotNull()
+        & F.col("currency").isin(list(VALID_CURRENCY_CODES))
         & (F.col("unit_price") >= F.lit(0))
         & (F.col("cost_price") >= F.lit(0))
         & F.col("updated_at").isNotNull()
     )
-    return typed.filter(valid_cond), typed.filter(~valid_cond), None
+    invalid = typed.filter(~valid_cond).withColumn(
+        "_rejection_reason",
+        F.when(~F.col("currency").isin(list(VALID_CURRENCY_CODES)), F.lit("invalid_currency"))
+        .when(F.col("unit_price") < 0, F.lit("negative_price"))
+        .otherwise(F.lit("missing_required_product_fields")),
+    )
+    return typed.filter(valid_cond), invalid, None
 
 
 def _transform_orders(df: DataFrame) -> tuple[DataFrame, DataFrame, str | None]:
@@ -118,6 +143,7 @@ def _transform_orders(df: DataFrame) -> tuple[DataFrame, DataFrame, str | None]:
             ),
             F.col("total_amount").cast(MONEY_TYPE).alias("total_amount"),
             F.upper(F.trim(F.col("shipping_country"))).alias("shipping_country"),
+            _safe_is_deleted(df).alias("is_deleted"),
             F.to_timestamp(F.col("order_timestamp")).alias("order_timestamp"),
             F.to_timestamp(F.col("updated_at")).alias("updated_at"),
             F.current_timestamp().alias("_silver_updated_at"),
@@ -129,12 +155,21 @@ def _transform_orders(df: DataFrame) -> tuple[DataFrame, DataFrame, str | None]:
     valid_cond = (
         F.col("order_id").isNotNull()
         & F.col("customer_id").isNotNull()
+        & (F.length("customer_id") > 0)
+        & F.col("currency").isin(list(VALID_CURRENCY_CODES))
         & F.col("order_timestamp").isNotNull()
         & F.col("updated_at").isNotNull()
         & (F.col("total_amount") >= F.lit(0))
         & (F.abs(expected_total - F.col("total_amount")) <= F.lit(0.02))
     )
-    return typed.filter(valid_cond), typed.filter(~valid_cond), "order_month"
+    invalid = typed.filter(~valid_cond).withColumn(
+        "_rejection_reason",
+        F.when(F.col("customer_id").isNull() | (F.length("customer_id") == 0), F.lit("missing_customer_id"))
+        .when(~F.col("currency").isin(list(VALID_CURRENCY_CODES)), F.lit("invalid_currency"))
+        .when(F.abs(expected_total - F.col("total_amount")) > F.lit(0.02), F.lit("order_total_mismatch"))
+        .otherwise(F.lit("invalid_order_fields")),
+    )
+    return typed.filter(valid_cond), invalid, "order_month"
 
 
 def _transform_order_items(df: DataFrame) -> tuple[DataFrame, DataFrame, str | None]:
@@ -160,7 +195,10 @@ def _transform_order_items(df: DataFrame) -> tuple[DataFrame, DataFrame, str | N
         & (F.col("line_total") >= F.lit(0))
         & F.col("updated_at").isNotNull()
     )
-    return typed.filter(valid_cond), typed.filter(~valid_cond), None
+    invalid = typed.filter(~valid_cond).withColumn(
+        "_rejection_reason", F.lit("invalid_order_item_fields")
+    )
+    return typed.filter(valid_cond), invalid, None
 
 
 def _transform_payments(df: DataFrame) -> tuple[DataFrame, DataFrame, str | None]:
@@ -179,10 +217,16 @@ def _transform_payments(df: DataFrame) -> tuple[DataFrame, DataFrame, str | None
     valid_cond = (
         F.col("payment_id").isNotNull()
         & F.col("order_id").isNotNull()
+        & F.col("currency").isin(list(VALID_CURRENCY_CODES))
         & (F.col("amount") >= F.lit(0))
         & F.col("updated_at").isNotNull()
     )
-    return typed.filter(valid_cond), typed.filter(~valid_cond), None
+    invalid = typed.filter(~valid_cond).withColumn(
+        "_rejection_reason",
+        F.when(~F.col("currency").isin(list(VALID_CURRENCY_CODES)), F.lit("invalid_currency"))
+        .otherwise(F.lit("invalid_payment_fields")),
+    )
+    return typed.filter(valid_cond), invalid, None
 
 
 def _transform_events(df: DataFrame) -> tuple[DataFrame, DataFrame, str | None]:
@@ -211,7 +255,10 @@ def _transform_events(df: DataFrame) -> tuple[DataFrame, DataFrame, str | None]:
         & F.col("event_type").isNotNull()
         & F.col("event_timestamp").isNotNull()
     )
-    return typed.filter(valid_cond), typed.filter(~valid_cond), "event_month"
+    invalid = typed.filter(~valid_cond).withColumn(
+        "_rejection_reason", F.lit("invalid_event_fields")
+    )
+    return typed.filter(valid_cond), invalid, "event_month"
 
 
 TRANSFORMERS = {
@@ -222,6 +269,8 @@ TRANSFORMERS = {
     "payments": _transform_payments,
     "events": _transform_events,
 }
+
+CDF_ENABLED_ENTITIES = frozenset({"customers", "orders", "payments"})
 
 
 def transform_entity_to_silver(
@@ -255,7 +304,9 @@ def transform_entity_to_silver(
 
         if rejected_rows > 0:
             quarantine_path = silver_dir / "_quarantine" / entity_name
-            invalid_cached.write.format("delta").mode("append").save(str(quarantine_path))
+            invalid_cached.write.format("delta").mode("append").option(
+                "mergeSchema", "true"
+            ).save(str(quarantine_path))
             logger.warning(
                 "silver_rejected_rows_quarantined",
                 entity=entity_name,
@@ -277,10 +328,22 @@ def transform_entity_to_silver(
                 .execute()
             )
         else:
-            writer = deduped_df.write.format("delta").mode("overwrite")
-            if partition_col:
-                writer = writer.partitionBy(partition_col)
-            writer.save(target_str)
+            prev_cdf = spark.conf.get(
+                "spark.databricks.delta.properties.defaults.enableChangeDataFeed", "false"
+            )
+            if entity_name in CDF_ENABLED_ENTITIES:
+                spark.conf.set(
+                    "spark.databricks.delta.properties.defaults.enableChangeDataFeed", "true"
+                )
+            try:
+                writer = deduped_df.write.format("delta").mode("overwrite")
+                if partition_col:
+                    writer = writer.partitionBy(partition_col)
+                writer.save(target_str)
+            finally:
+                spark.conf.set(
+                    "spark.databricks.delta.properties.defaults.enableChangeDataFeed", prev_cdf
+                )
     finally:
         deduped_df.unpersist()
         invalid_cached.unpersist()
