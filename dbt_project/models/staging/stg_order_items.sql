@@ -2,10 +2,10 @@ select
     order_item_id,
     order_id,
     product_id,
-    quantity::integer as quantity,
-    unit_price::numeric(12, 2) as unit_price,
-    discount_amount::numeric(12, 2) as discount_amount,
-    line_total::numeric(12, 2) as line_total,
-    created_at::timestamptz as created_at,
-    updated_at::timestamptz as updated_at
+    cast(quantity as integer) as quantity,
+    {{ cast_numeric('unit_price', 12, 2) }} as unit_price,
+    {{ cast_numeric('discount_amount', 12, 2) }} as discount_amount,
+    {{ cast_numeric('line_total', 12, 2) }} as line_total,
+    {{ cast_timestamp('created_at') }} as created_at,
+    {{ cast_timestamp('updated_at') }} as updated_at
 from {{ source('warehouse_staging', 'stg_order_items') }}

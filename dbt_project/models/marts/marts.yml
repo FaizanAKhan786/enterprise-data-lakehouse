@@ -2,7 +2,7 @@ version: 2
 
 models:
   - name: dim_customers
-    description: "Customer dimension with lifetime spend and tier segmentation."
+    description: "Customer Type 1 dimension with lifetime spend, masking metadata, and tier segmentation."
     columns:
       - name: customer_id
         tests: [unique, not_null]
@@ -14,14 +14,46 @@ models:
           - accepted_values:
               arguments:
                 values: ["platinum", "gold", "silver", "bronze"]
+      - name: lifetime_net_spend
+        tests: [not_null, non_negative_amount]
+
+  - name: dim_customers_scd2
+    description: "Customer Type 2 Slowly Changing Dimension sourced from dbt snapshot."
+    tests:
+      - no_overlapping_scd_intervals:
+          arguments:
+            key_column: customer_id
+            valid_from_col: valid_from
+            valid_to_col: valid_to
+    columns:
+      - name: customer_version_sk
+        tests: [unique, not_null]
+      - name: customer_id
+        tests: [not_null]
+      - name: valid_from
+        tests: [not_null]
 
   - name: dim_products
-    description: "Product catalog dimension with unit margin and net sales rollups."
+    description: "Product catalog dimension with unit margin, supplier key, and net sales rollups."
     columns:
       - name: product_id
         tests: [unique, not_null]
       - name: sku
         tests: [unique, not_null]
+      - name: unit_price
+        tests: [not_null, non_negative_amount]
+
+  - name: dim_suppliers
+    description: "Conformed product supplier dimension with reliability tiers."
+    columns:
+      - name: supplier_id
+        tests: [unique, not_null]
+      - name: supplier_tier
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["preferred", "standard", "watch"]
 
   - name: dim_date
     description: "Calendar dimension keyed by YYYYMMDD integer."
@@ -31,8 +63,38 @@ models:
       - name: date_day
         tests: [unique, not_null]
 
+  - name: dim_stores
+    description: "Conformed store and fulfillment hub dimension including STORE-UNKNOWN fallback for late dimensions."
+    columns:
+      - name: store_id
+        tests: [unique, not_null]
+      - name: store_code
+        tests: [unique, not_null]
+
+  - name: dim_locations
+    description: "Conformed geography and tax rate dimension built from seed and entity cities."
+    columns:
+      - name: location_key
+        tests: [unique, not_null]
+      - name: country_code
+        tests: [not_null]
+
+  - name: dim_employees
+    description: "Store operations employee dimension."
+    columns:
+      - name: employee_id
+        tests: [unique, not_null]
+
+  - name: dim_payment_methods
+    description: "Conformed payment rail dimension with fee basis points."
+    columns:
+      - name: payment_method_key
+        tests: [unique, not_null]
+      - name: payment_method
+        tests: [unique, not_null]
+
   - name: fact_orders
-    description: "Order-grain fact table joined to customer, date, item, and payment rollups."
+    description: "Incremental order-grain fact table joined to customer, store, date, item, FX, payment, and refund rollups."
     columns:
       - name: order_id
         tests: [unique, not_null]
@@ -43,6 +105,13 @@ models:
               arguments:
                 to: ref('dim_customers')
                 field: customer_id
+      - name: store_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_stores')
+                field: store_id
       - name: order_date_key
         tests:
           - not_null
@@ -63,4 +132,93 @@ models:
               arguments:
                 values: ["web", "mobile_ios", "mobile_android", "b2b_portal"]
       - name: total_amount
+        tests: [not_null, non_negative_amount]
+
+  - name: fact_order_items
+    description: "Incremental order line item fact table with product cost and gross profit."
+    columns:
+      - name: order_item_id
+        tests: [unique, not_null]
+      - name: order_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fact_orders')
+                field: order_id
+      - name: product_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_products')
+                field: product_id
+      - name: line_total
+        tests: [not_null, non_negative_amount]
+
+  - name: fact_payments
+    description: "Incremental payment transaction fact table reconciled to order and payment method dimension."
+    columns:
+      - name: payment_id
+        tests: [unique, not_null]
+      - name: order_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fact_orders')
+                field: order_id
+      - name: payment_method_key
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_payment_methods')
+                field: payment_method_key
+      - name: amount
+        tests: [not_null, non_negative_amount]
+
+  - name: fact_returns
+    description: "Product returns and refund reconciliation fact table."
+    columns:
+      - name: return_id
+        tests: [unique, not_null]
+      - name: product_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_products')
+                field: product_id
+
+  - name: fact_inventory_snapshots
+    description: "Daily store x product inventory valuation and stockout risk fact table."
+    columns:
+      - name: inventory_id
+        tests: [unique, not_null]
+      - name: quantity_on_hand
+        tests: [not_null, non_negative_amount]
+
+  - name: fact_customer_activity
+    description: "Incremental clickstream and session interaction fact table."
+    columns:
+      - name: event_id
+        tests: [unique, not_null]
+      - name: event_type
         tests: [not_null]
+
+  - name: fact_shipping
+    description: "Order carrier shipment and transit SLA fact table."
+    columns:
+      - name: shipment_id
+        tests: [unique, not_null]
+      - name: shipping_cost
+        tests: [not_null, non_negative_amount]
+
+  - name: fact_marketing_attribution
+    description: "Campaign performance, spend, attributed orders, and ROAS fact table."
+    columns:
+      - name: campaign_id
+        tests: [unique, not_null]
+      - name: spend_amount
+        tests: [not_null, non_negative_amount]

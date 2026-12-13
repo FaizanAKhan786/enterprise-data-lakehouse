@@ -28,8 +28,16 @@ wheels/
 .installed.cfg
 *.egg
 .venv/
+.venv-*/
 venv/
 ENV/
+
+# Terraform state & provider caches
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!**/parameters/*.tfvars
 .pytest_cache/
 .coverage
 htmlcov/

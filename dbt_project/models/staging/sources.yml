@@ -3,7 +3,7 @@ version: 2
 sources:
   - name: warehouse_staging
     schema: "{{ env_var('POSTGRES_DW_SCHEMA', 'analytics_dw') }}"
-    description: "Curated Silver and Gold tables loaded from Delta Lake into PostgreSQL."
+    description: "Curated Silver and Gold tables loaded from Delta Lake into PostgreSQL / Snowflake staging."
     tables:
       - name: stg_customers
         description: "Deduplicated Silver customer records."
@@ -35,6 +35,45 @@ sources:
         freshness:
           warn_after: { count: 24, period: hour }
           error_after: { count: 72, period: hour }
+      - name: stg_events
+        description: "Customer clickstream activity events."
+        loaded_at_field: event_timestamp
+        freshness:
+          warn_after: { count: 24, period: hour }
+          error_after: { count: 72, period: hour }
+      - name: stg_refunds
+        description: "Payment refund transactions."
+        loaded_at_field: updated_at
+        freshness:
+          warn_after: { count: 24, period: hour }
+          error_after: { count: 72, period: hour }
+      - name: stg_returns
+        description: "Physical item return records."
+        loaded_at_field: updated_at
+        freshness:
+          warn_after: { count: 24, period: hour }
+          error_after: { count: 72, period: hour }
+      - name: stg_inventory
+        description: "Store-level daily product inventory snapshots."
+        loaded_at_field: updated_at
+      - name: stg_stores
+        description: "Retail store and fulfillment warehouse master."
+        loaded_at_field: updated_at
+      - name: stg_suppliers
+        description: "Product supplier master."
+        loaded_at_field: updated_at
+      - name: stg_employees
+        description: "Store and operations employee roster."
+        loaded_at_field: updated_at
+      - name: stg_campaigns
+        description: "Marketing campaign metadata and spend."
+        loaded_at_field: updated_at
+      - name: stg_shipping
+        description: "Order fulfillment and carrier delivery records."
+        loaded_at_field: updated_at
+      - name: stg_fx_rates
+        description: "Daily foreign exchange rates."
+        loaded_at_field: fetched_at
       - name: gold_daily_orders
         description: "Gold daily orders aggregate snapshot."
       - name: gold_revenue_summary

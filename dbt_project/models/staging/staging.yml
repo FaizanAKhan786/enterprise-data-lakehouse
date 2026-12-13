@@ -16,6 +16,8 @@ models:
         tests: [unique, not_null]
       - name: sku
         tests: [unique, not_null]
+      - name: unit_price
+        tests: [not_null, non_negative_amount]
 
   - name: stg_orders
     description: "Cleaned order header staging view."
@@ -24,6 +26,8 @@ models:
         tests: [unique, not_null]
       - name: customer_id
         tests: [not_null]
+      - name: total_amount
+        tests: [not_null, non_negative_amount]
 
   - name: stg_order_items
     description: "Cleaned order line items staging view."
@@ -34,6 +38,8 @@ models:
         tests: [not_null]
       - name: product_id
         tests: [not_null]
+      - name: line_total
+        tests: [not_null, non_negative_amount]
 
   - name: stg_payments
     description: "Cleaned payment transactions staging view."
@@ -41,4 +47,82 @@ models:
       - name: payment_id
         tests: [unique, not_null]
       - name: order_id
+        tests: [not_null]
+      - name: amount
+        tests: [not_null, non_negative_amount]
+
+  - name: stg_events
+    description: "Cleaned clickstream event staging view."
+    columns:
+      - name: event_id
+        tests: [unique, not_null]
+      - name: session_id
+        tests: [not_null]
+
+  - name: stg_refunds
+    description: "Cleaned payment refund staging view."
+    columns:
+      - name: refund_id
+        tests: [unique, not_null]
+      - name: order_id
+        tests: [not_null]
+      - name: refund_amount
+        tests: [not_null, non_negative_amount]
+
+  - name: stg_returns
+    description: "Cleaned product returns staging view."
+    columns:
+      - name: return_id
+        tests: [unique, not_null]
+      - name: order_id
+        tests: [not_null]
+
+  - name: stg_inventory
+    description: "Cleaned daily store-level inventory snapshots."
+    columns:
+      - name: inventory_id
+        tests: [unique, not_null]
+      - name: product_id
+        tests: [not_null]
+
+  - name: stg_stores
+    description: "Cleaned store and fulfillment hub staging view."
+    columns:
+      - name: store_id
+        tests: [unique, not_null]
+
+  - name: stg_suppliers
+    description: "Cleaned supplier master staging view."
+    columns:
+      - name: supplier_id
+        tests: [unique, not_null]
+
+  - name: stg_employees
+    description: "Cleaned employee roster staging view."
+    columns:
+      - name: employee_id
+        tests: [unique, not_null]
+
+  - name: stg_campaigns
+    description: "Cleaned marketing campaign staging view."
+    columns:
+      - name: campaign_id
+        tests: [unique, not_null]
+      - name: spend_amount
+        tests: [not_null, non_negative_amount]
+
+  - name: stg_shipping
+    description: "Cleaned carrier fulfillment shipment staging view."
+    columns:
+      - name: shipment_id
+        tests: [unique, not_null]
+      - name: order_id
+        tests: [not_null]
+
+  - name: stg_fx_rates
+    description: "Cleaned daily foreign exchange rate staging view."
+    columns:
+      - name: rate_id
+        tests: [unique, not_null]
+      - name: rate
         tests: [not_null]

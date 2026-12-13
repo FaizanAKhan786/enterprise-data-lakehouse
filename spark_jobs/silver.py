@@ -54,6 +54,15 @@ def _safe_is_deleted(df: DataFrame) -> Any:
     return F.lit(False)
 
 
+def _safe_opt_str(df: DataFrame, col_name: str, default: str | None = None) -> Any:
+    if col_name in df.columns:
+        trimmed = F.trim(F.col(col_name).cast("string"))
+        if default is not None:
+            return F.coalesce(F.when(F.length(trimmed) > 0, trimmed), F.lit(default))
+        return F.when(F.length(trimmed) > 0, trimmed)
+    return F.lit(default).cast("string")
+
+
 def _transform_customers(df: DataFrame) -> tuple[DataFrame, DataFrame, str | None]:
     normalized_email = F.lower(F.trim(F.col("email")))
     typed = df.select(
@@ -68,6 +77,7 @@ def _transform_customers(df: DataFrame) -> tuple[DataFrame, DataFrame, str | Non
         F.upper(F.trim(F.col("country"))).alias("country"),
         F.trim(F.col("city")).alias("city"),
         F.lower(F.trim(F.col("segment"))).alias("segment"),
+        F.lower(_safe_opt_str(df, "loyalty_tier", default="standard")).alias("loyalty_tier"),
         F.to_date(F.col("signup_date")).alias("signup_date"),
         F.coalesce(F.col("is_active"), F.lit(True)).alias("is_active"),
         _safe_is_deleted(df).alias("is_deleted"),
@@ -100,6 +110,7 @@ def _transform_products(df: DataFrame) -> tuple[DataFrame, DataFrame, str | None
         F.trim(F.col("category")).alias("category"),
         F.trim(F.col("subcategory")).alias("subcategory"),
         F.trim(F.col("brand")).alias("brand"),
+        _safe_opt_str(df, "supplier_id").alias("supplier_id"),
         F.col("unit_price").cast(MONEY_TYPE).alias("unit_price"),
         F.col("cost_price").cast(MONEY_TYPE).alias("cost_price"),
         F.upper(F.coalesce(F.trim(F.col("currency")), F.lit("USD"))).alias("currency"),
@@ -131,6 +142,8 @@ def _transform_orders(df: DataFrame) -> tuple[DataFrame, DataFrame, str | None]:
         df.select(
             F.trim(F.col("order_id")).alias("order_id"),
             F.trim(F.col("customer_id")).alias("customer_id"),
+            _safe_opt_str(df, "store_id").alias("store_id"),
+            _safe_opt_str(df, "campaign_id").alias("campaign_id"),
             F.lower(F.trim(F.col("order_status"))).alias("order_status"),
             F.lower(F.trim(F.col("order_channel"))).alias("order_channel"),
             F.upper(F.coalesce(F.trim(F.col("currency")), F.lit("USD"))).alias("currency"),
@@ -261,6 +274,98 @@ def _transform_events(df: DataFrame) -> tuple[DataFrame, DataFrame, str | None]:
     return typed.filter(valid_cond), invalid, "event_month"
 
 
+def _transform_generic_extended(
+    df: DataFrame, required_col: str, timestamp_cols: tuple[str, ...], date_cols: tuple[str, ...] = ()
+) -> tuple[DataFrame, DataFrame, str | None]:
+    selected = df.withColumn("_silver_updated_at", F.current_timestamp())
+    for col in timestamp_cols:
+        if col in selected.columns:
+            selected = selected.withColumn(col, F.to_timestamp(F.col(col)))
+    for col in date_cols:
+        if col in selected.columns:
+            selected = selected.withColumn(col, F.to_date(F.col(col)))
+    valid_cond = F.col(required_col).isNotNull() & (F.length(F.col(required_col).cast("string")) > 0)
+    invalid = selected.filter(~valid_cond).withColumn(
+        "_rejection_reason", F.lit(f"missing_{required_col}")
+    )
+    return selected.filter(valid_cond), invalid, None
+
+
+def _transform_refunds(df: DataFrame) -> tuple[DataFrame, DataFrame, str | None]:
+    return _transform_generic_extended(
+        df.withColumn("refund_amount", F.col("refund_amount").cast(MONEY_TYPE)),
+        "refund_id",
+        ("refunded_at", "updated_at"),
+    )
+
+
+def _transform_returns(df: DataFrame) -> tuple[DataFrame, DataFrame, str | None]:
+    return _transform_generic_extended(
+        df.withColumn("quantity_returned", F.col("quantity_returned").cast(IntegerType())),
+        "return_id",
+        ("returned_at", "updated_at"),
+    )
+
+
+def _transform_inventory(df: DataFrame) -> tuple[DataFrame, DataFrame, str | None]:
+    return _transform_generic_extended(
+        df.withColumn("quantity_on_hand", F.col("quantity_on_hand").cast(IntegerType()))
+        .withColumn("reorder_level", F.col("reorder_level").cast(IntegerType()))
+        .withColumn("unit_cost", F.col("unit_cost").cast(MONEY_TYPE)),
+        "inventory_id",
+        ("updated_at",),
+        ("snapshot_date",),
+    )
+
+
+def _transform_stores(df: DataFrame) -> tuple[DataFrame, DataFrame, str | None]:
+    return _transform_generic_extended(
+        df, "store_id", ("updated_at",), ("opened_date",)
+    )
+
+
+def _transform_suppliers(df: DataFrame) -> tuple[DataFrame, DataFrame, str | None]:
+    return _transform_generic_extended(
+        df.withColumn("lead_time_days", F.col("lead_time_days").cast(IntegerType())),
+        "supplier_id",
+        ("updated_at",),
+    )
+
+
+def _transform_employees(df: DataFrame) -> tuple[DataFrame, DataFrame, str | None]:
+    return _transform_generic_extended(
+        df, "employee_id", ("updated_at",), ("hire_date",)
+    )
+
+
+def _transform_campaigns(df: DataFrame) -> tuple[DataFrame, DataFrame, str | None]:
+    return _transform_generic_extended(
+        df.withColumn("budget_amount", F.col("budget_amount").cast(MONEY_TYPE)).withColumn(
+            "spend_amount", F.col("spend_amount").cast(MONEY_TYPE)
+        ),
+        "campaign_id",
+        ("updated_at",),
+        ("start_date", "end_date"),
+    )
+
+
+def _transform_shipping(df: DataFrame) -> tuple[DataFrame, DataFrame, str | None]:
+    return _transform_generic_extended(
+        df.withColumn("shipping_cost", F.col("shipping_cost").cast(MONEY_TYPE)),
+        "shipment_id",
+        ("shipped_at", "delivered_at", "updated_at"),
+    )
+
+
+def _transform_fx_rates(df: DataFrame) -> tuple[DataFrame, DataFrame, str | None]:
+    return _transform_generic_extended(
+        df.withColumn("rate", F.col("rate").cast(DecimalType(10, 4))),
+        "rate_id",
+        ("fetched_at",),
+        ("rate_date",),
+    )
+
+
 TRANSFORMERS = {
     "customers": _transform_customers,
     "products": _transform_products,
@@ -268,6 +373,15 @@ TRANSFORMERS = {
     "order_items": _transform_order_items,
     "payments": _transform_payments,
     "events": _transform_events,
+    "refunds": _transform_refunds,
+    "returns": _transform_returns,
+    "inventory": _transform_inventory,
+    "stores": _transform_stores,
+    "suppliers": _transform_suppliers,
+    "employees": _transform_employees,
+    "campaigns": _transform_campaigns,
+    "shipping": _transform_shipping,
+    "fx_rates": _transform_fx_rates,
 }
 
 CDF_ENABLED_ENTITIES = frozenset({"customers", "orders", "payments"})

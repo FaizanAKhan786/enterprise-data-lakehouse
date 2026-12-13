@@ -1,0 +1,22 @@
+version: 2
+
+seeds:
+  - name: currency_codes
+    description: "ISO-4217 currency reference table supported across the retail lakehouse."
+    columns:
+      - name: currency_code
+        tests: [unique, not_null]
+      - name: decimal_places
+        tests: [not_null]
+
+  - name: country_tax_rates
+    description: "Country region classification and standard VAT/sales tax reference rates."
+    columns:
+      - name: country_code
+        tests: [unique, not_null]
+      - name: region
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["NA", "EMEA", "MENA", "APAC"]

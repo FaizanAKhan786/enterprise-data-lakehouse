@@ -11,3 +11,14 @@ enterprise_lakehouse:
       schema: "{{ env_var('POSTGRES_DW_SCHEMA', 'analytics_dw') }}"
       threads: 4
       keepalives_idle: 0
+
+    snowflake:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT', 'placeholder_account') }}"
+      user: "{{ env_var('SNOWFLAKE_USER', 'placeholder_user') }}"
+      password: "{{ env_var('SNOWFLAKE_PASSWORD', 'placeholder_password') }}"
+      role: "{{ env_var('SNOWFLAKE_ROLE', 'LAKEHOUSE_ANALYTICS_ENGINEER') }}"
+      database: "{{ env_var('SNOWFLAKE_DATABASE', 'ENTERPRISE_LAKEHOUSE_DEV') }}"
+      warehouse: "{{ env_var('SNOWFLAKE_WAREHOUSE', 'TRANSFORM_WH') }}"
+      schema: "{{ env_var('SNOWFLAKE_SCHEMA', 'MARTS') }}"
+      threads: 4

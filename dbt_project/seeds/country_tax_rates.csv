@@ -1,0 +1,14 @@
+country_code,country_name,region,standard_tax_rate
+US,United States,NA,0.0825
+CA,Canada,NA,0.1300
+GB,United Kingdom,EMEA,0.2000
+DE,Germany,EMEA,0.1900
+FR,France,EMEA,0.2000
+NL,Netherlands,EMEA,0.2100
+ES,Spain,EMEA,0.2100
+IT,Italy,EMEA,0.2200
+QA,Qatar,MENA,0.0000
+AE,United Arab Emirates,MENA,0.0500
+SA,Saudi Arabia,MENA,0.1500
+SG,Singapore,APAC,0.0900
+IN,India,APAC,0.1800
