@@ -15,11 +15,13 @@ from config import get_logger
 from ingestion.adapters import (
     CsvSourceAdapter,
     JsonlSourceAdapter,
+    ParquetSourceAdapter,
     PostgresSourceAdapter,
     RestApiSourceAdapter,
     SourceAdapter,
 )
 from ingestion.contracts import (
+    ALL_RETAIL_ENTITIES,
     CORE_ENTITIES,
     ENTITY_SPECS,
     EntityIngestionResult,
@@ -69,6 +71,7 @@ class IncrementalIngestionPipeline:
         lookback_minutes: int = 60,
         quarantine_invalid: bool = False,
         include_fx_api: bool = False,
+        include_extended: bool = False,
         rest_adapter: RestApiSourceAdapter | None = None,
     ) -> IncrementalIngestionPipeline:
         src_dir = source_dir or Path("data/raw")
@@ -77,24 +80,31 @@ class IncrementalIngestionPipeline:
 
         csv_adapter = CsvSourceAdapter(src_dir)
         jsonl_adapter = JsonlSourceAdapter(src_dir)
+        parquet_adapter = ParquetSourceAdapter(src_dir)
+        target_entities = ALL_RETAIL_ENTITIES if include_extended else CORE_ENTITIES
 
         adapters: dict[str, SourceAdapter] = {}
         if source_mode == "files":
-            for entity in CORE_ENTITIES:
+            for entity in target_entities:
                 spec = ENTITY_SPECS[entity]
                 adapters[entity] = csv_adapter if spec.default_format == "csv" else jsonl_adapter
+        elif source_mode == "parquet":
+            for entity in target_entities:
+                adapters[entity] = parquet_adapter
         elif source_mode == "postgres":
             if not postgres_dsn:
                 raise ValueError("postgres_dsn is required when source_mode='postgres'")
             pg_adapter = PostgresSourceAdapter(postgres_dsn)
-            for entity in CORE_ENTITIES:
+            for entity in target_entities:
                 adapters[entity] = pg_adapter
         elif source_mode == "hybrid":
             if not postgres_dsn:
                 raise ValueError("postgres_dsn is required when source_mode='hybrid'")
             pg_adapter = PostgresSourceAdapter(postgres_dsn)
-            for entity in CORE_ENTITIES:
-                adapters[entity] = jsonl_adapter if entity == "events" else pg_adapter
+            for entity in target_entities:
+                adapters[entity] = (
+                    jsonl_adapter if entity in {"events", "refunds", "campaigns"} else pg_adapter
+                )
         else:
             raise ValueError(f"Unsupported source_mode: {source_mode!r}")
 

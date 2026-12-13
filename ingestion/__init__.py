@@ -3,11 +3,18 @@
 from ingestion.adapters import (
     CsvSourceAdapter,
     JsonlSourceAdapter,
+    ParquetSourceAdapter,
     PostgresSourceAdapter,
     RestApiSourceAdapter,
     SourceAdapter,
 )
-from ingestion.contracts import CORE_ENTITIES, ENTITY_SPECS, EntityIngestionResult
+from ingestion.contracts import (
+    ALL_RETAIL_ENTITIES,
+    CORE_ENTITIES,
+    ENTITY_SPECS,
+    EXTENDED_ENTITIES,
+    EntityIngestionResult,
+)
 from ingestion.exceptions import (
     CheckpointError,
     IngestionError,
@@ -25,17 +32,20 @@ from ingestion.watermarks import (
 )
 
 __all__ = [
+    "ALL_RETAIL_ENTITIES",
     "CORE_ENTITIES",
     "CheckpointError",
     "CompositeWatermarkStore",
     "CsvSourceAdapter",
     "ENTITY_SPECS",
+    "EXTENDED_ENTITIES",
     "EntityIngestionResult",
     "IdempotentLandingWriter",
     "IncrementalIngestionPipeline",
     "IngestionError",
     "JsonWatermarkStore",
     "JsonlSourceAdapter",
+    "ParquetSourceAdapter",
     "PostgresSourceAdapter",
     "PostgresWatermarkStore",
     "RestApiSourceAdapter",

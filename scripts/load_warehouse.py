@@ -1,16 +1,27 @@
-"""Load curated Silver and Gold Delta tables into PostgreSQL `analytics_dw`."""
+"""Bounded, atomic warehouse loader for PostgreSQL `analytics_dw` and Snowflake Parquet staging.
+
+Replaces unbounded Spark `collect()` with bounded iterator batching, PostgreSQL
+`COPY ... FROM STDIN` into isolated staging tables, atomic transactional
+publication (preserving existing reporting tables if a refresh fails), and
+consistent Delta-version-pinned Parquet exports for Snowflake ingestion.
+"""
 
 from __future__ import annotations
 
 import argparse
+import csv
+import io
 import json
 import time
+from collections.abc import Iterable, Iterator
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
 import psycopg
-from pyspark.sql import SparkSession
+from delta.tables import DeltaTable
+from pyspark.sql import DataFrame, SparkSession
+from pyspark.sql import functions as F
 
 from config import configure_logging, get_logger, get_settings
 from spark_jobs.session import build_spark_session
@@ -346,6 +357,8 @@ class WarehouseLoadResult:
     layer: str
     target_mode: str
     rows_loaded: int
+    batches_processed: int
+    delta_version: int | None
     elapsed_ms: int
 
     def to_dict(self) -> dict[str, Any]:
@@ -366,19 +379,197 @@ def build_upsert_sql(schema: str, spec: WarehouseTableSpec) -> str:
     )
 
 
+def build_staging_merge_sql(schema: str, spec: WarehouseTableSpec) -> str:
+    """Generate SQL to atomically merge or swap a staging table into the target table."""
+    cols_csv = ", ".join(spec.columns)
+    staging_ref = f"{schema}.{spec.pg_table}__staging"
+    target_ref = f"{schema}.{spec.pg_table}"
+    if spec.layer == "gold":
+        return (
+            f"TRUNCATE TABLE {target_ref}; "
+            f"INSERT INTO {target_ref} ({cols_csv}) "
+            f"SELECT {cols_csv} FROM {staging_ref};"
+        )
+    pk_csv = ", ".join(spec.primary_keys)
+    update_cols = [c for c in spec.columns if c not in spec.primary_keys]
+    assignments = ", ".join(f"{col} = EXCLUDED.{col}" for col in update_cols)
+    return (
+        f"INSERT INTO {target_ref} ({cols_csv}) "
+        f"SELECT {cols_csv} FROM {staging_ref} "
+        f"ON CONFLICT ({pk_csv}) DO UPDATE SET {assignments};"
+    )
+
+
+def iter_dataframe_batches(
+    df: DataFrame,
+    columns: tuple[str, ...],
+    batch_size: int = 2000,
+) -> Iterator[list[tuple[Any, ...]]]:
+    """Stream Spark DataFrame rows in bounded driver-memory batches via toLocalIterator."""
+    if batch_size <= 0:
+        raise ValueError("batch_size must be positive")
+    batch: list[tuple[Any, ...]] = []
+    for row in df.select(*columns).toLocalIterator(prefetchPartitions=True):
+        batch.append(tuple(row[col] for col in columns))
+        if len(batch) >= batch_size:
+            yield batch
+            batch = []
+    if batch:
+        yield batch
+
+
+def _format_csv_cell(val: Any) -> str:
+    if val is None:
+        return r"\N"
+    if isinstance(val, bool):
+        return "t" if val else "f"
+    if hasattr(val, "isoformat"):
+        return val.isoformat()
+    return str(val)
+
+
+def copy_batches_to_postgres_atomic(
+    conn: psycopg.Connection,
+    dw_schema: str,
+    spec: WarehouseTableSpec,
+    batches: Iterable[list[tuple[Any, ...]]],
+    simulate_failure_after_staging: bool = False,
+) -> tuple[int, int]:
+    """Load batches via PostgreSQL COPY into staging, then atomically publish to target.
+
+    If COPY or validation fails (or `simulate_failure_after_staging` triggers), the
+    staging transaction rolls back and the existing target table remains untouched.
+    """
+    staging_table = f"{spec.pg_table}__staging"
+    cols_csv = ", ".join(spec.columns)
+    total_rows = 0
+    batch_count = 0
+
+    with conn.cursor() as cur:
+        cur.execute(
+            f"CREATE TEMP TABLE IF NOT EXISTS {staging_table} "
+            f"(LIKE {dw_schema}.{spec.pg_table}) ON COMMIT DROP;"
+        )
+        cur.execute(f"TRUNCATE TABLE {staging_table};")
+
+        copy_sql = (
+            f"COPY {staging_table} ({cols_csv}) FROM STDIN "
+            "WITH (FORMAT csv, NULL '\\N')"
+        )
+        with cur.copy(copy_sql) as copy:
+            for batch in batches:
+                if not batch:
+                    continue
+                batch_count += 1
+                buf = io.StringIO()
+                writer = csv.writer(buf, lineterminator="\n")
+                for tup in batch:
+                    writer.writerow([_format_csv_cell(v) for v in tup])
+                    total_rows += 1
+                copy.write(buf.getvalue())
+
+        if simulate_failure_after_staging:
+            raise RuntimeError(
+                f"Simulated staging failure before publishing {dw_schema}.{spec.pg_table}"
+            )
+
+        target_ref = f"{dw_schema}.{spec.pg_table}"
+        if spec.layer == "gold":
+            cur.execute(f"TRUNCATE TABLE {target_ref};")
+            cur.execute(
+                f"INSERT INTO {target_ref} ({cols_csv}) "
+                f"SELECT {cols_csv} FROM {staging_table};"
+            )
+        else:
+            pk_csv = ", ".join(spec.primary_keys)
+            update_cols = [c for c in spec.columns if c not in spec.primary_keys]
+            assignments = ", ".join(f"{col} = EXCLUDED.{col}" for col in update_cols)
+            cur.execute(
+                f"INSERT INTO {target_ref} ({cols_csv}) "
+                f"SELECT {cols_csv} FROM {staging_table} "
+                f"ON CONFLICT ({pk_csv}) DO UPDATE SET {assignments};"
+            )
+    conn.commit()
+    return total_rows, batch_count
+
+
+def _read_consistent_delta_snapshot(
+    spark: SparkSession,
+    delta_path: Path,
+) -> tuple[DataFrame, int]:
+    """Pin and read a consistent Delta snapshot version, filtering soft-deleted rows."""
+    delta_tbl = DeltaTable.forPath(spark, str(delta_path))
+    version = int(delta_tbl.history(1).select("version").collect()[0]["version"])
+    df = spark.read.format("delta").option("versionAsOf", version).load(str(delta_path))
+    if "is_deleted" in df.columns:
+        df = df.filter(F.coalesce(F.col("is_deleted"), F.lit(False)) == F.lit(False))
+    return df, version
+
+
+def export_snowflake_parquet_snapshot(
+    silver_dir: Path,
+    gold_dir: Path,
+    output_dir: Path,
+    spark: SparkSession | None = None,
+) -> dict[str, Any]:
+    """Export consistent version-pinned Delta snapshots (active rows only) to Parquet for Snowflake."""
+    logger = get_logger(__name__)
+    owns_spark = spark is None
+    session = spark or build_spark_session(app_name="SnowflakeParquetExporter", shuffle_partitions=2)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    exported: list[dict[str, Any]] = []
+
+    try:
+        for spec in WAREHOUSE_TABLE_SPECS:
+            src_base = silver_dir if spec.layer == "silver" else gold_dir
+            delta_path = src_base / spec.delta_name
+            if not delta_path.exists():
+                continue
+            df, version = _read_consistent_delta_snapshot(session, delta_path)
+            target_dir = output_dir / spec.pg_table
+            (
+                df.select(*spec.columns)
+                .write.mode("overwrite")
+                .parquet(str(target_dir))
+            )
+            row_count = session.read.parquet(str(target_dir)).count()
+            exported.append(
+                {
+                    "table": spec.pg_table,
+                    "layer": spec.layer,
+                    "delta_version": version,
+                    "active_rows_exported": row_count,
+                    "parquet_path": str(target_dir),
+                }
+            )
+        manifest = {
+            "exported_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "tables": exported,
+        }
+        (output_dir / "_snapshot_manifest.json").write_text(
+            json.dumps(manifest, indent=2), encoding="utf-8"
+        )
+        logger.info("snowflake_parquet_snapshot_exported", table_count=len(exported))
+        return manifest
+    finally:
+        if owns_spark:
+            session.stop()
+
+
 def load_warehouse_tables(
     silver_dir: Path,
     gold_dir: Path,
     postgres_dsn: str | None = None,
     dw_schema: str = "analytics_dw",
     staging_export_dir: Path | None = None,
+    batch_size: int = 2000,
     spark: SparkSession | None = None,
 ) -> list[WarehouseLoadResult]:
-    """Load Silver and Gold Delta tables into PostgreSQL `analytics_dw` or staging export."""
+    """Stream Silver and Gold Delta tables in bounded batches into PostgreSQL or staging."""
     logger = get_logger(__name__)
     owns_spark = spark is None
     session = spark or build_spark_session(app_name="LakehouseWarehouseLoader")
-    target_mode = "postgres" if postgres_dsn else "staging_export"
+    target_mode = "postgres_copy_atomic" if postgres_dsn else "staging_export"
     results: list[WarehouseLoadResult] = []
 
     try:
@@ -401,37 +592,40 @@ def load_warehouse_tables(
                 if not delta_path.exists():
                     raise FileNotFoundError(f"Delta source table missing: {delta_path}")
 
-                df = session.read.format("delta").load(str(delta_path)).select(*spec.columns)
-                rows = [tuple(row[col] for col in spec.columns) for row in df.collect()]
+                df, delta_version = _read_consistent_delta_snapshot(session, delta_path)
+                batches_iter = iter_dataframe_batches(df, spec.columns, batch_size=batch_size)
+
+                rows_loaded = 0
+                batches_processed = 0
 
                 if conn is not None:
-                    upsert_sql = build_upsert_sql(dw_schema, spec)
-                    with conn.cursor() as cur:
-                        if spec.layer == "gold":
-                            cur.execute(f"TRUNCATE TABLE {dw_schema}.{spec.pg_table};")
-                        if rows:
-                            cur.executemany(upsert_sql, rows)
-                    conn.commit()
-
-                if staging_export_dir is not None:
-                    staging_export_dir.mkdir(parents=True, exist_ok=True)
-                    out_file = staging_export_dir / f"{spec.pg_table}.jsonl"
-                    with out_file.open("w", encoding="utf-8") as handle:
-                        for tup in rows:
-                            payload = {
-                                col: (val.isoformat() if hasattr(val, "isoformat") else str(val)
-                                      if val is not None and not isinstance(val, (int, float, bool, str))
-                                      else val)
-                                for col, val in zip(spec.columns, tup, strict=True)
-                            }
-                            handle.write(json.dumps(payload) + "\n")
+                    if staging_export_dir is not None:
+                        materialized = list(batches_iter)
+                        rows_loaded, batches_processed = copy_batches_to_postgres_atomic(
+                            conn, dw_schema, spec, materialized
+                        )
+                        _write_staging_jsonl(staging_export_dir, spec, materialized)
+                    else:
+                        rows_loaded, batches_processed = copy_batches_to_postgres_atomic(
+                            conn, dw_schema, spec, batches_iter
+                        )
+                elif staging_export_dir is not None:
+                    rows_loaded, batches_processed = _write_staging_jsonl(
+                        staging_export_dir, spec, batches_iter
+                    )
+                else:
+                    for batch in batches_iter:
+                        batches_processed += 1
+                        rows_loaded += len(batch)
 
                 elapsed_ms = int((time.perf_counter() - t0) * 1000)
                 res = WarehouseLoadResult(
                     table_name=f"{dw_schema}.{spec.pg_table}",
                     layer=spec.layer,
                     target_mode=target_mode,
-                    rows_loaded=len(rows),
+                    rows_loaded=rows_loaded,
+                    batches_processed=batches_processed,
+                    delta_version=delta_version,
                     elapsed_ms=elapsed_ms,
                 )
                 logger.info("warehouse_table_loaded", **res.to_dict())
@@ -446,15 +640,47 @@ def load_warehouse_tables(
     return results
 
 
+def _write_staging_jsonl(
+    staging_export_dir: Path,
+    spec: WarehouseTableSpec,
+    batches: Iterable[list[tuple[Any, ...]]],
+) -> tuple[int, int]:
+    staging_export_dir.mkdir(parents=True, exist_ok=True)
+    out_file = staging_export_dir / f"{spec.pg_table}.jsonl"
+    tmp_file = out_file.with_suffix(".tmp")
+    total_rows = 0
+    batch_count = 0
+    with tmp_file.open("w", encoding="utf-8") as handle:
+        for batch in batches:
+            if not batch:
+                continue
+            batch_count += 1
+            for tup in batch:
+                payload = {
+                    col: (
+                        val.isoformat()
+                        if hasattr(val, "isoformat")
+                        else str(val)
+                        if val is not None and not isinstance(val, (int, float, bool, str))
+                        else val
+                    )
+                    for col, val in zip(spec.columns, tup, strict=True)
+                }
+                handle.write(json.dumps(payload) + "\n")
+                total_rows += 1
+    tmp_file.replace(out_file)
+    return total_rows, batch_count
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Load Delta Lake tables into PostgreSQL warehouse.")
     parser.add_argument("--silver-dir", type=Path, default=None)
     parser.add_argument("--gold-dir", type=Path, default=None)
     parser.add_argument(
         "--target",
-        choices=("postgres", "staging"),
+        choices=("postgres", "staging", "snowflake-parquet"),
         default="postgres",
-        help="Target mode: load into PostgreSQL or export warehouse staging JSONL.",
+        help="Target mode: PostgreSQL COPY atomic load, local JSONL staging, or Snowflake Parquet.",
     )
     parser.add_argument(
         "--staging-dir",
@@ -462,17 +688,36 @@ def main() -> None:
         default=Path("data/warehouse_staging"),
         help="Optional local staging export directory.",
     )
+    parser.add_argument(
+        "--batch-size",
+        type=int,
+        default=2000,
+        help="Bounded driver batch size for toLocalIterator streaming.",
+    )
     args = parser.parse_args()
 
     settings = get_settings()
     configure_logging(settings.log_level, settings.log_format)
 
+    silver_dir = args.silver_dir or settings.silver_dir
+    gold_dir = args.gold_dir or settings.gold_dir
+
+    if args.target == "snowflake-parquet":
+        manifest = export_snowflake_parquet_snapshot(
+            silver_dir=silver_dir,
+            gold_dir=gold_dir,
+            output_dir=args.staging_dir,
+        )
+        print(json.dumps(manifest, indent=2))
+        return
+
     results = load_warehouse_tables(
-        silver_dir=args.silver_dir or settings.silver_dir,
-        gold_dir=args.gold_dir or settings.gold_dir,
+        silver_dir=silver_dir,
+        gold_dir=gold_dir,
         postgres_dsn=settings.postgres_dsn if args.target == "postgres" else None,
         dw_schema=settings.postgres_dw_schema,
         staging_export_dir=args.staging_dir if args.target == "staging" else None,
+        batch_size=args.batch_size,
     )
     print(json.dumps([r.to_dict() for r in results], indent=2))
 

@@ -1,10 +1,11 @@
-"""Source connectors for CSV, JSONL, PostgreSQL, and REST API extraction."""
+"""Source connectors for CSV, JSONL, Parquet, PostgreSQL, and paginated REST API extraction."""
 
 from __future__ import annotations
 
 import csv
 import json
 import urllib.error
+import urllib.parse
 import urllib.request
 from abc import ABC, abstractmethod
 from collections.abc import Callable
@@ -13,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import psycopg
+import pyarrow.parquet as pq
 
 from ingestion.contracts import ENTITY_SPECS, _parse_utc_datetime
 from ingestion.exceptions import SourceConnectionError
@@ -111,6 +113,37 @@ class JsonlSourceAdapter(SourceAdapter):
         return records
 
 
+class ParquetSourceAdapter(SourceAdapter):
+    """Extracts incremental records from Parquet files or directories via PyArrow."""
+
+    source_type = "parquet"
+
+    def __init__(self, source_dir: Path) -> None:
+        self.source_dir = source_dir
+
+    def extract(self, entity_name: str, since: datetime | None = None) -> list[dict[str, Any]]:
+        spec = ENTITY_SPECS.get(entity_name)
+        if spec is None:
+            raise SourceConnectionError(f"Unknown entity '{entity_name}'")
+        target = self.source_dir / f"{entity_name}.parquet"
+        if not target.exists():
+            dir_target = self.source_dir / entity_name
+            if dir_target.exists():
+                target = dir_target
+            else:
+                raise SourceConnectionError(f"Parquet source not found: {target}")
+
+        try:
+            table = pq.read_table(target)
+            records = []
+            for row in table.to_pylist():
+                if _passes_watermark(row, spec.watermark_column, since):
+                    records.append(row)
+            return records
+        except Exception as exc:
+            raise SourceConnectionError(f"Failed reading Parquet {target}: {exc}") from exc
+
+
 class PostgresSourceAdapter(SourceAdapter):
     """Extracts incremental records from PostgreSQL `raw_src` tables."""
 
@@ -160,7 +193,7 @@ class PostgresSourceAdapter(SourceAdapter):
 def _default_json_fetcher(url: str, timeout_seconds: int) -> dict[str, Any]:
     request = urllib.request.Request(
         url,
-        headers={"Accept": "application/json", "User-Agent": "enterprise-data-lakehouse/0.2"},
+        headers={"Accept": "application/json", "User-Agent": "enterprise-data-lakehouse/0.3"},
     )
     try:
         with urllib.request.urlopen(request, timeout=timeout_seconds) as response:
@@ -174,7 +207,7 @@ def _default_json_fetcher(url: str, timeout_seconds: int) -> dict[str, Any]:
 
 
 class RestApiSourceAdapter(SourceAdapter):
-    """Optional REST API adapter for daily FX reference rates."""
+    """REST API adapter supporting cursor/page pagination for FX rates and generic entities."""
 
     source_type = "rest_api"
 
@@ -183,19 +216,60 @@ class RestApiSourceAdapter(SourceAdapter):
         url: str = "https://open.er-api.com/v6/latest/USD",
         fetcher: Callable[[str, int], dict[str, Any]] | None = None,
         timeout_seconds: int = 10,
+        max_pages: int = 20,
         target_currencies: tuple[str, ...] = ("EUR", "GBP", "QAR", "AED", "SAR", "SGD", "INR"),
     ) -> None:
         self.url = url
         self.fetcher = fetcher or _default_json_fetcher
         self.timeout_seconds = timeout_seconds
+        self.max_pages = max_pages
         self.target_currencies = target_currencies
 
     def extract(self, entity_name: str, since: datetime | None = None) -> list[dict[str, Any]]:
-        if entity_name != "fx_rates":
-            raise SourceConnectionError(
-                f"RestApiSourceAdapter only supports 'fx_rates', got '{entity_name}'"
-            )
-        payload = self.fetcher(self.url, self.timeout_seconds)
+        spec = ENTITY_SPECS.get(entity_name)
+        if spec is None:
+            raise SourceConnectionError(f"Unknown entity '{entity_name}'")
+
+        records: list[dict[str, Any]] = []
+        next_url: str | None = self.url
+        pages_fetched = 0
+
+        while next_url and pages_fetched < self.max_pages:
+            pages_fetched += 1
+            payload = self.fetcher(next_url, self.timeout_seconds)
+            if pages_fetched == 1 and entity_name == "fx_rates" and "rates" in payload:
+                return self._extract_fx_rates(payload, since)
+            items = payload.get("items") or payload.get("data") or payload.get("results") or []
+            if not isinstance(items, list):
+                raise SourceConnectionError(
+                    f"REST API payload from {next_url} has non-list items collection"
+                )
+            for item in items:
+                if isinstance(item, dict) and _passes_watermark(
+                    item, spec.watermark_column, since
+                ):
+                    records.append(item)
+
+            raw_next = payload.get("next_page") or payload.get("next")
+            if isinstance(raw_next, str) and raw_next.strip():
+                next_url = raw_next
+            elif isinstance(raw_next, int) or payload.get("has_more") is True:
+                next_page_num = raw_next if isinstance(raw_next, int) else pages_fetched + 1
+                parsed = urllib.parse.urlsplit(self.url)
+                qs = dict(urllib.parse.parse_qsl(parsed.query))
+                qs["page"] = str(next_page_num)
+                next_url = urllib.parse.urlunsplit(
+                    parsed._replace(query=urllib.parse.urlencode(qs))
+                )
+            else:
+                next_url = None
+        return records
+
+    def _extract_fx_rates(
+        self,
+        payload: dict[str, Any],
+        since: datetime | None,
+    ) -> list[dict[str, Any]]:
         base_code = str(payload.get("base_code", "USD")).upper()
         rates = payload.get("rates")
         if not isinstance(rates, dict):

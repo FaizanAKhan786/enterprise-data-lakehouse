@@ -86,9 +86,11 @@ RateDecimal = Annotated[Decimal, BeforeValidator(_parse_rate)]
 StrictBool = Annotated[bool, BeforeValidator(_parse_bool)]
 OptionalStr = Annotated[str | None, BeforeValidator(_empty_to_none)]
 
+VALID_CURRENCY_CODES = frozenset({"USD", "EUR", "GBP", "QAR", "AED", "SAR", "SGD", "INR"})
+
 
 class ContractBase(BaseModel):
-    """Base contract enforcing trimmed strings and no unexpected silent coercions."""
+    """Base contract enforcing trimmed strings and controlled schema drift tolerance."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="ignore")
 
@@ -103,6 +105,8 @@ class CustomerRecord(ContractBase):
     segment: str = Field(min_length=1, max_length=50)
     signup_date: date
     is_active: StrictBool
+    loyalty_tier: OptionalStr = None
+    is_deleted: StrictBool = False
     created_at: UtcDatetime
     updated_at: UtcDatetime
 
@@ -121,6 +125,7 @@ class ProductRecord(ContractBase):
     category: str = Field(min_length=1, max_length=100)
     subcategory: str = Field(min_length=1, max_length=100)
     brand: str = Field(min_length=1, max_length=100)
+    supplier_id: OptionalStr = None
     unit_price: Money
     cost_price: Money
     currency: str = Field(min_length=3, max_length=3)
@@ -130,13 +135,18 @@ class ProductRecord(ContractBase):
 
     @field_validator("currency")
     @classmethod
-    def uppercase_currency(cls, value: str) -> str:
-        return value.upper()
+    def validate_currency(cls, value: str) -> str:
+        code = value.upper()
+        if code not in VALID_CURRENCY_CODES:
+            raise ValueError(f"Unsupported currency code: {code!r}")
+        return code
 
 
 class OrderRecord(ContractBase):
     order_id: str = Field(min_length=1, max_length=64)
     customer_id: str = Field(min_length=1, max_length=64)
+    store_id: OptionalStr = None
+    campaign_id: OptionalStr = None
     order_status: str = Field(min_length=1, max_length=32)
     order_channel: str = Field(min_length=1, max_length=32)
     currency: str = Field(min_length=3, max_length=3)
@@ -145,13 +155,17 @@ class OrderRecord(ContractBase):
     tax_amount: Money
     total_amount: Money
     shipping_country: str = Field(min_length=2, max_length=100)
+    is_deleted: StrictBool = False
     order_timestamp: UtcDatetime
     updated_at: UtcDatetime
 
     @field_validator("currency")
     @classmethod
-    def uppercase_currency(cls, value: str) -> str:
-        return value.upper()
+    def validate_currency(cls, value: str) -> str:
+        code = value.upper()
+        if code not in VALID_CURRENCY_CODES:
+            raise ValueError(f"Unsupported currency code: {code!r}")
+        return code
 
     @model_validator(mode="after")
     def verify_order_totals(self) -> OrderRecord:
@@ -189,8 +203,11 @@ class PaymentRecord(ContractBase):
 
     @field_validator("currency")
     @classmethod
-    def uppercase_currency(cls, value: str) -> str:
-        return value.upper()
+    def validate_currency(cls, value: str) -> str:
+        code = value.upper()
+        if code not in VALID_CURRENCY_CODES:
+            raise ValueError(f"Unsupported currency code: {code!r}")
+        return code
 
 
 class EventRecord(ContractBase):
@@ -202,6 +219,109 @@ class EventRecord(ContractBase):
     page_url: str = Field(min_length=1, max_length=512)
     device_type: str = Field(min_length=1, max_length=32)
     event_timestamp: UtcDatetime
+
+
+class RefundRecord(ContractBase):
+    refund_id: str = Field(min_length=1, max_length=64)
+    order_id: str = Field(min_length=1, max_length=64)
+    payment_id: str = Field(min_length=1, max_length=64)
+    refund_amount: Money
+    currency: str = Field(min_length=3, max_length=3)
+    refund_reason: str = Field(min_length=1, max_length=100)
+    refund_status: str = Field(min_length=1, max_length=32)
+    refunded_at: UtcDatetime
+    updated_at: UtcDatetime
+
+    @field_validator("currency")
+    @classmethod
+    def validate_currency(cls, value: str) -> str:
+        code = value.upper()
+        if code not in VALID_CURRENCY_CODES:
+            raise ValueError(f"Unsupported currency code: {code!r}")
+        return code
+
+
+class ReturnRecord(ContractBase):
+    return_id: str = Field(min_length=1, max_length=64)
+    order_id: str = Field(min_length=1, max_length=64)
+    order_item_id: str = Field(min_length=1, max_length=64)
+    product_id: str = Field(min_length=1, max_length=64)
+    customer_id: str = Field(min_length=1, max_length=64)
+    return_reason: str = Field(min_length=1, max_length=100)
+    return_status: str = Field(min_length=1, max_length=32)
+    quantity_returned: int = Field(gt=0)
+    returned_at: UtcDatetime
+    updated_at: UtcDatetime
+
+
+class InventoryRecord(ContractBase):
+    inventory_id: str = Field(min_length=1, max_length=64)
+    product_id: str = Field(min_length=1, max_length=64)
+    store_id: str = Field(min_length=1, max_length=64)
+    quantity_on_hand: int = Field(ge=0)
+    reorder_level: int = Field(ge=0)
+    unit_cost: Money
+    snapshot_date: date
+    updated_at: UtcDatetime
+
+
+class StoreRecord(ContractBase):
+    store_id: str = Field(min_length=1, max_length=64)
+    store_code: str = Field(min_length=1, max_length=32)
+    store_name: str = Field(min_length=1, max_length=128)
+    store_type: str = Field(min_length=1, max_length=32)
+    country: str = Field(min_length=2, max_length=16)
+    city: str = Field(min_length=1, max_length=100)
+    region: str = Field(min_length=1, max_length=64)
+    opened_date: date
+    is_active: StrictBool
+    updated_at: UtcDatetime
+
+
+class SupplierRecord(ContractBase):
+    supplier_id: str = Field(min_length=1, max_length=64)
+    supplier_code: str = Field(min_length=1, max_length=32)
+    supplier_name: str = Field(min_length=1, max_length=128)
+    country: str = Field(min_length=2, max_length=16)
+    lead_time_days: int = Field(gt=0)
+    reliability_score: float = Field(ge=0.0, le=1.0)
+    is_active: StrictBool
+    updated_at: UtcDatetime
+
+
+class EmployeeRecord(ContractBase):
+    employee_id: str = Field(min_length=1, max_length=64)
+    store_id: str = Field(min_length=1, max_length=64)
+    first_name: str = Field(min_length=1, max_length=100)
+    last_name: str = Field(min_length=1, max_length=100)
+    role: str = Field(min_length=1, max_length=64)
+    hire_date: date
+    is_active: StrictBool
+    updated_at: UtcDatetime
+
+
+class CampaignRecord(ContractBase):
+    campaign_id: str = Field(min_length=1, max_length=64)
+    campaign_name: str = Field(min_length=1, max_length=128)
+    channel: str = Field(min_length=1, max_length=32)
+    budget_amount: Money
+    spend_amount: Money
+    currency: str = Field(min_length=3, max_length=3)
+    start_date: date
+    end_date: date
+    updated_at: UtcDatetime
+
+
+class ShippingRecord(ContractBase):
+    shipment_id: str = Field(min_length=1, max_length=64)
+    order_id: str = Field(min_length=1, max_length=64)
+    carrier: str = Field(min_length=1, max_length=64)
+    service_level: str = Field(min_length=1, max_length=32)
+    shipping_cost: Money
+    shipped_at: NullableUtcDatetime = None
+    delivered_at: NullableUtcDatetime = None
+    shipment_status: str = Field(min_length=1, max_length=32)
+    updated_at: UtcDatetime
 
 
 class FxRateRecord(ContractBase):
@@ -274,13 +394,77 @@ ENTITY_SPECS: dict[str, EntitySpec] = {
         default_filename="events.jsonl",
         default_format="jsonl",
     ),
+    "refunds": EntitySpec(
+        name="refunds",
+        model=RefundRecord,
+        primary_key="refund_id",
+        watermark_column="updated_at",
+        default_filename="refunds.jsonl",
+        default_format="jsonl",
+    ),
+    "returns": EntitySpec(
+        name="returns",
+        model=ReturnRecord,
+        primary_key="return_id",
+        watermark_column="updated_at",
+        default_filename="returns.csv",
+        default_format="csv",
+    ),
+    "inventory": EntitySpec(
+        name="inventory",
+        model=InventoryRecord,
+        primary_key="inventory_id",
+        watermark_column="updated_at",
+        default_filename="inventory.csv",
+        default_format="csv",
+    ),
+    "stores": EntitySpec(
+        name="stores",
+        model=StoreRecord,
+        primary_key="store_id",
+        watermark_column="updated_at",
+        default_filename="stores.csv",
+        default_format="csv",
+    ),
+    "suppliers": EntitySpec(
+        name="suppliers",
+        model=SupplierRecord,
+        primary_key="supplier_id",
+        watermark_column="updated_at",
+        default_filename="suppliers.csv",
+        default_format="csv",
+    ),
+    "employees": EntitySpec(
+        name="employees",
+        model=EmployeeRecord,
+        primary_key="employee_id",
+        watermark_column="updated_at",
+        default_filename="employees.csv",
+        default_format="csv",
+    ),
+    "campaigns": EntitySpec(
+        name="campaigns",
+        model=CampaignRecord,
+        primary_key="campaign_id",
+        watermark_column="updated_at",
+        default_filename="campaigns.jsonl",
+        default_format="jsonl",
+    ),
+    "shipping": EntitySpec(
+        name="shipping",
+        model=ShippingRecord,
+        primary_key="shipment_id",
+        watermark_column="updated_at",
+        default_filename="shipping.csv",
+        default_format="csv",
+    ),
     "fx_rates": EntitySpec(
         name="fx_rates",
         model=FxRateRecord,
         primary_key="rate_id",
         watermark_column="fetched_at",
         default_filename="fx_rates.jsonl",
-        default_format="api",
+        default_format="jsonl",
     ),
 }
 
@@ -292,6 +476,20 @@ CORE_ENTITIES: tuple[str, ...] = (
     "payments",
     "events",
 )
+
+EXTENDED_ENTITIES: tuple[str, ...] = (
+    "refunds",
+    "returns",
+    "inventory",
+    "stores",
+    "suppliers",
+    "employees",
+    "campaigns",
+    "shipping",
+    "fx_rates",
+)
+
+ALL_RETAIL_ENTITIES: tuple[str, ...] = CORE_ENTITIES + EXTENDED_ENTITIES
 
 
 @dataclass
