@@ -78,7 +78,8 @@ WAREHOUSE_TABLE_SPECS: tuple[WarehouseTableSpec, ...] = (
             is_active BOOLEAN NOT NULL,
             is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
             created_at TIMESTAMPTZ NOT NULL,
-            updated_at TIMESTAMPTZ NOT NULL
+            updated_at TIMESTAMPTZ NOT NULL,
+            _loaded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         """,
     ),
     WarehouseTableSpec(
@@ -116,7 +117,8 @@ WAREHOUSE_TABLE_SPECS: tuple[WarehouseTableSpec, ...] = (
             currency CHAR(3) NOT NULL,
             is_active BOOLEAN NOT NULL,
             created_at TIMESTAMPTZ NOT NULL,
-            updated_at TIMESTAMPTZ NOT NULL
+            updated_at TIMESTAMPTZ NOT NULL,
+            _loaded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         """,
     ),
     WarehouseTableSpec(
@@ -158,7 +160,8 @@ WAREHOUSE_TABLE_SPECS: tuple[WarehouseTableSpec, ...] = (
             is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
             order_timestamp TIMESTAMPTZ NOT NULL,
             order_date DATE NOT NULL,
-            updated_at TIMESTAMPTZ NOT NULL
+            updated_at TIMESTAMPTZ NOT NULL,
+            _loaded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         """,
     ),
     WarehouseTableSpec(
@@ -186,7 +189,8 @@ WAREHOUSE_TABLE_SPECS: tuple[WarehouseTableSpec, ...] = (
             discount_amount NUMERIC(12, 2) NOT NULL,
             line_total NUMERIC(12, 2) NOT NULL,
             created_at TIMESTAMPTZ NOT NULL,
-            updated_at TIMESTAMPTZ NOT NULL
+            updated_at TIMESTAMPTZ NOT NULL,
+            _loaded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         """,
     ),
     WarehouseTableSpec(
@@ -214,7 +218,8 @@ WAREHOUSE_TABLE_SPECS: tuple[WarehouseTableSpec, ...] = (
             currency CHAR(3) NOT NULL,
             transaction_ref VARCHAR(128) NOT NULL,
             paid_at TIMESTAMPTZ,
-            updated_at TIMESTAMPTZ NOT NULL
+            updated_at TIMESTAMPTZ NOT NULL,
+            _loaded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         """,
     ),
     WarehouseTableSpec(
@@ -369,7 +374,7 @@ WAREHOUSE_TABLE_SPECS: tuple[WarehouseTableSpec, ...] = (
         pg_table="stg_events",
         primary_keys=("event_id",),
         columns=("event_id", "customer_id", "session_id", "event_type", "product_id", "page_url", "device_type", "event_timestamp"),
-        ddl_columns="event_id VARCHAR(64) PRIMARY KEY, customer_id VARCHAR(64), session_id VARCHAR(64) NOT NULL, event_type VARCHAR(64) NOT NULL, product_id VARCHAR(64), page_url VARCHAR(512), device_type VARCHAR(32), event_timestamp TIMESTAMPTZ NOT NULL",
+        ddl_columns="event_id VARCHAR(64) PRIMARY KEY, customer_id VARCHAR(64), session_id VARCHAR(64) NOT NULL, event_type VARCHAR(64) NOT NULL, product_id VARCHAR(64), page_url VARCHAR(512), device_type VARCHAR(32), event_timestamp TIMESTAMPTZ NOT NULL, _loaded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()",
         optional=True,
     ),
     WarehouseTableSpec(
@@ -378,7 +383,7 @@ WAREHOUSE_TABLE_SPECS: tuple[WarehouseTableSpec, ...] = (
         pg_table="stg_refunds",
         primary_keys=("refund_id",),
         columns=("refund_id", "order_id", "payment_id", "refund_amount", "currency", "refund_reason", "refund_status", "refunded_at", "updated_at"),
-        ddl_columns="refund_id VARCHAR(64) PRIMARY KEY, order_id VARCHAR(64) NOT NULL, payment_id VARCHAR(64) NOT NULL, refund_amount NUMERIC(12,2) NOT NULL, currency CHAR(3) NOT NULL, refund_reason VARCHAR(100), refund_status VARCHAR(32) NOT NULL, refunded_at TIMESTAMPTZ NOT NULL, updated_at TIMESTAMPTZ NOT NULL",
+        ddl_columns="refund_id VARCHAR(64) PRIMARY KEY, order_id VARCHAR(64) NOT NULL, payment_id VARCHAR(64) NOT NULL, refund_amount NUMERIC(12,2) NOT NULL, currency CHAR(3) NOT NULL, refund_reason VARCHAR(100), refund_status VARCHAR(32) NOT NULL, refunded_at TIMESTAMPTZ NOT NULL, updated_at TIMESTAMPTZ NOT NULL, _loaded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()",
         optional=True,
     ),
     WarehouseTableSpec(
@@ -387,7 +392,7 @@ WAREHOUSE_TABLE_SPECS: tuple[WarehouseTableSpec, ...] = (
         pg_table="stg_returns",
         primary_keys=("return_id",),
         columns=("return_id", "order_id", "order_item_id", "product_id", "customer_id", "return_reason", "return_status", "quantity_returned", "returned_at", "updated_at"),
-        ddl_columns="return_id VARCHAR(64) PRIMARY KEY, order_id VARCHAR(64) NOT NULL, order_item_id VARCHAR(64) NOT NULL, product_id VARCHAR(64) NOT NULL, customer_id VARCHAR(64) NOT NULL, return_reason VARCHAR(100), return_status VARCHAR(32) NOT NULL, quantity_returned INTEGER NOT NULL, returned_at TIMESTAMPTZ NOT NULL, updated_at TIMESTAMPTZ NOT NULL",
+        ddl_columns="return_id VARCHAR(64) PRIMARY KEY, order_id VARCHAR(64) NOT NULL, order_item_id VARCHAR(64) NOT NULL, product_id VARCHAR(64) NOT NULL, customer_id VARCHAR(64) NOT NULL, return_reason VARCHAR(100), return_status VARCHAR(32) NOT NULL, quantity_returned INTEGER NOT NULL, returned_at TIMESTAMPTZ NOT NULL, updated_at TIMESTAMPTZ NOT NULL, _loaded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()",
         optional=True,
     ),
     WarehouseTableSpec(
@@ -555,7 +560,7 @@ def copy_batches_to_postgres_atomic(
     with conn.cursor() as cur:
         cur.execute(
             f"CREATE TEMP TABLE IF NOT EXISTS {staging_table} "
-            f"(LIKE {dw_schema}.{spec.pg_table}) ON COMMIT DROP;"
+            f"(LIKE {dw_schema}.{spec.pg_table} INCLUDING DEFAULTS) ON COMMIT DROP;"
         )
         cur.execute(f"TRUNCATE TABLE {staging_table};")
 
@@ -591,6 +596,8 @@ def copy_batches_to_postgres_atomic(
             pk_csv = ", ".join(spec.primary_keys)
             update_cols = [c for c in spec.columns if c not in spec.primary_keys]
             assignments = ", ".join(f"{col} = EXCLUDED.{col}" for col in update_cols)
+            if "_loaded_at" in spec.ddl_columns:
+                assignments += ", _loaded_at = NOW()"
             cur.execute(
                 f"INSERT INTO {target_ref} ({cols_csv}) "
                 f"SELECT {cols_csv} FROM {staging_table} "

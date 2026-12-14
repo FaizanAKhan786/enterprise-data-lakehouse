@@ -7,49 +7,49 @@ sources:
     tables:
       - name: stg_customers
         description: "Deduplicated Silver customer records."
-        loaded_at_field: updated_at
+        loaded_at_field: _loaded_at
         freshness:
           warn_after: { count: 24, period: hour }
           error_after: { count: 72, period: hour }
       - name: stg_products
         description: "Deduplicated Silver product catalog records."
-        loaded_at_field: updated_at
+        loaded_at_field: _loaded_at
         freshness:
           warn_after: { count: 24, period: hour }
           error_after: { count: 72, period: hour }
       - name: stg_orders
         description: "Deduplicated Silver order headers."
-        loaded_at_field: updated_at
+        loaded_at_field: _loaded_at
         freshness:
           warn_after: { count: 24, period: hour }
           error_after: { count: 72, period: hour }
       - name: stg_order_items
         description: "Deduplicated Silver order line items."
-        loaded_at_field: updated_at
+        loaded_at_field: _loaded_at
         freshness:
           warn_after: { count: 24, period: hour }
           error_after: { count: 72, period: hour }
       - name: stg_payments
         description: "Deduplicated Silver payment transactions."
-        loaded_at_field: updated_at
+        loaded_at_field: _loaded_at
         freshness:
           warn_after: { count: 24, period: hour }
           error_after: { count: 72, period: hour }
       - name: stg_events
         description: "Customer clickstream activity events."
-        loaded_at_field: event_timestamp
+        loaded_at_field: _loaded_at
         freshness:
           warn_after: { count: 24, period: hour }
           error_after: { count: 72, period: hour }
       - name: stg_refunds
         description: "Payment refund transactions."
-        loaded_at_field: updated_at
+        loaded_at_field: _loaded_at
         freshness:
           warn_after: { count: 24, period: hour }
           error_after: { count: 72, period: hour }
       - name: stg_returns
         description: "Physical item return records."
-        loaded_at_field: updated_at
+        loaded_at_field: _loaded_at
         freshness:
           warn_after: { count: 24, period: hour }
           error_after: { count: 72, period: hour }

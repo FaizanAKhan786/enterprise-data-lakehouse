@@ -107,13 +107,21 @@ jobs:
           pip install --quiet --upgrade pip
           pip install --quiet "apache-airflow==2.10.4" \
             --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-2.10.4/constraints-3.11.txt"
-          pip install --quiet -e ".[spark]" --no-deps
-          pip install --quiet structlog pydantic pydantic-settings python-dotenv pyyaml psycopg[binary]
+          pip install --quiet pyspark==3.5.3 delta-spark==3.2.1 structlog pydantic pydantic-settings python-dotenv pyyaml psycopg[binary] duckdb pyarrow pandas
+          pip install --quiet --no-deps -e .
           mkdir -p /tmp/airflow_home
           airflow db migrate
-          IMPORT_ERRORS=$(airflow dags list-import-errors --output json)
-          echo "Import errors: $IMPORT_ERRORS"
-          test "$IMPORT_ERRORS" = "[]"
+          python - << 'PY'
+          import json
+          import subprocess
+          out = subprocess.check_output(
+              ["airflow", "dags", "list-import-errors", "--output", "json"],
+              text=True,
+          )
+          errors = json.loads(out)
+          print("Airflow DAG import errors:", errors)
+          assert errors == [], f"Unexpected DAG import errors: {errors}"
+          PY
           python -m scripts.generate_dataset --output-dir data/raw --scale 500 --seed 42
           airflow tasks test enterprise_retail_lakehouse_etl preflight_check 2026-12-12
           airflow tasks test enterprise_retail_lakehouse_etl incremental_ingestion 2026-12-12
