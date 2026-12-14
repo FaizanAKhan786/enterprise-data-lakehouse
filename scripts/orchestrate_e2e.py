@@ -41,6 +41,34 @@ class TaskRunSummary:
         return asdict(self)
 
 
+def run_with_retries(
+    fn: Any,
+    task_id: str,
+    retries: int = 2,
+    delay_seconds: float = 0.5,
+) -> TaskRunSummary:
+    """Execute a callable task step with deterministic bounded retry handling."""
+    t0 = time.perf_counter()
+    attempts = 0
+    while True:
+        attempts += 1
+        try:
+            output = fn()
+            break
+        except Exception:
+            if attempts > retries:
+                raise
+            if delay_seconds > 0:
+                time.sleep(delay_seconds)
+    return TaskRunSummary(
+        task_id=task_id,
+        status="success",
+        attempts=attempts,
+        elapsed_ms=int((time.perf_counter() - t0) * 1000),
+        output=output,
+    )
+
+
 def build_deterministic_run_id(logical_date: str | None = None, dag_run_id: str | None = None) -> str:
     """Generate a backfill-safe deterministic run identifier when dag_run_id is provided."""
     if dag_run_id:
@@ -380,25 +408,8 @@ def run_local_dag_pipeline(
     t_all = time.perf_counter()
     try:
         for task_id, fn in steps:
-            t0 = time.perf_counter()
-            attempts = 0
-            while True:
-                attempts += 1
-                try:
-                    output = fn()
-                    break
-                except Exception:
-                    if attempts > max_retries:
-                        raise
-                    time.sleep(0.5)
             task_results.append(
-                TaskRunSummary(
-                    task_id=task_id,
-                    status="success",
-                    attempts=attempts,
-                    elapsed_ms=int((time.perf_counter() - t0) * 1000),
-                    output=output,
-                )
+                run_with_retries(fn, task_id=task_id, retries=max_retries, delay_seconds=0.5)
             )
     finally:
         if owns_spark:

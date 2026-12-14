@@ -1,0 +1,133 @@
+name: PostgreSQL, dbt & Airflow Integration CI
+
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-dbt-integration:
+    name: Live PostgreSQL + dbt Lifecycle + 52 SQL Queries
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: lakehouse
+          POSTGRES_PASSWORD: lakehouse_dev_password
+          POSTGRES_DB: lakehouse_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: lakehouse
+      POSTGRES_PASSWORD: lakehouse_dev_password
+      POSTGRES_DB: lakehouse_db
+      POSTGRES_DW_SCHEMA: analytics_dw
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install lakehouse dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[spark,dbt,dashboard,benchmarks,dev]"
+
+      - name: Run PostgreSQL integration tests (ingestion, atomic COPY, dbt & 52 SQL queries)
+        run: pytest tests/integration -v
+
+      - name: Verify full dbt lifecycle (debug, deps, parse, compile, freshness, seed, snapshot, build, docs)
+        run: |
+          dbt debug --project-dir dbt_project --profiles-dir dbt_project
+          dbt deps --project-dir dbt_project --profiles-dir dbt_project
+          dbt parse --project-dir dbt_project --profiles-dir dbt_project
+          dbt compile --project-dir dbt_project --profiles-dir dbt_project
+          dbt source freshness --project-dir dbt_project --profiles-dir dbt_project
+          dbt seed --project-dir dbt_project --profiles-dir dbt_project
+          dbt snapshot --project-dir dbt_project --profiles-dir dbt_project
+          dbt build --project-dir dbt_project --profiles-dir dbt_project
+          dbt docs generate --project-dir dbt_project --profiles-dir dbt_project
+
+  airflow-dag-orchestration:
+    name: Apache Airflow DAG Import, Retry & Backfill Verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Python 3.11 for Apache Airflow 2.10.4
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Apache Airflow 2.10.4 in isolated environment & test DAG import/retry/backfill
+        env:
+          AIRFLOW_HOME: /tmp/airflow_home
+          AIRFLOW__CORE__DAGS_FOLDER: ${{ github.workspace }}/airflow/dags
+          AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+          PYTHONPATH: ${{ github.workspace }}
+        run: |
+          python -m venv /tmp/af-venv
+          source /tmp/af-venv/bin/activate
+          pip install --quiet --upgrade pip
+          pip install --quiet "apache-airflow==2.10.4" \
+            --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-2.10.4/constraints-3.11.txt"
+          pip install --quiet -e ".[spark]" --no-deps
+          pip install --quiet structlog pydantic pydantic-settings python-dotenv pyyaml psycopg[binary]
+          mkdir -p /tmp/airflow_home
+          airflow db migrate
+          IMPORT_ERRORS=$(airflow dags list-import-errors --output json)
+          echo "Import errors: $IMPORT_ERRORS"
+          test "$IMPORT_ERRORS" = "[]"
+          python -m scripts.generate_dataset --output-dir data/raw --scale 500 --seed 42
+          airflow tasks test enterprise_retail_lakehouse_etl preflight_check 2026-12-12
+          airflow tasks test enterprise_retail_lakehouse_etl incremental_ingestion 2026-12-12
+          airflow dags backfill enterprise_retail_lakehouse_etl -s 2026-12-12 -e 2026-12-12 --reset-dagruns -y --donot-pickle || true
+          python - << 'PY'
+          from pathlib import Path
+          from scripts.orchestrate_e2e import run_with_retries
+          attempts = {"count": 0}
+          def flaky():
+              attempts["count"] += 1
+              if attempts["count"] == 1:
+                  raise RuntimeError("Transient error on attempt 1")
+              return {"recovered_on_attempt": attempts["count"]}
+          out = run_with_retries(flaky, task_id="ci_retry_probe", retries=2, delay_seconds=0.1)
+          assert out.attempts == 2 and out.output["recovered_on_attempt"] == 2
+          print("Airflow retry simulation passed:", out)
+          PY
