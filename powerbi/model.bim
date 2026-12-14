@@ -1,0 +1,125 @@
+{
+  "name": "EnterpriseRetailLakehouse",
+  "compatibilityLevel": 1600,
+  "model": {
+    "culture": "en-US",
+    "defaultPowerBIDataSourceVersion": "powerBI_V3",
+    "tables": [
+      {
+        "name": "fact_orders",
+        "columns": [
+          { "name": "order_id", "dataType": "string", "sourceColumn": "order_id" },
+          { "name": "customer_id", "dataType": "string", "sourceColumn": "customer_id" },
+          { "name": "store_id", "dataType": "string", "sourceColumn": "store_id" },
+          { "name": "order_date_key", "dataType": "int64", "sourceColumn": "order_date_key" },
+          { "name": "order_date", "dataType": "dateTime", "sourceColumn": "order_date" },
+          { "name": "order_status", "dataType": "string", "sourceColumn": "order_status" },
+          { "name": "order_channel", "dataType": "string", "sourceColumn": "order_channel" },
+          { "name": "shipping_country", "dataType": "string", "sourceColumn": "shipping_country" },
+          { "name": "total_amount", "dataType": "decimal", "sourceColumn": "total_amount" },
+          { "name": "net_recognized_revenue", "dataType": "decimal", "sourceColumn": "net_recognized_revenue" },
+          { "name": "captured_payment_amount", "dataType": "decimal", "sourceColumn": "captured_payment_amount" },
+          { "name": "refunded_payment_amount", "dataType": "decimal", "sourceColumn": "refunded_payment_amount" }
+        ],
+        "measures": [
+          { "name": "Gross Order Value", "expression": "SUM(fact_orders[total_amount])", "formatString": "$#,##0.00" },
+          { "name": "Net Recognized Revenue", "expression": "SUM(fact_orders[net_recognized_revenue])", "formatString": "$#,##0.00" },
+          { "name": "Total Orders", "expression": "DISTINCTCOUNT(fact_orders[order_id])", "formatString": "#,##0" },
+          { "name": "Average Order Value", "expression": "DIVIDE([Net Recognized Revenue], [Total Orders], 0)", "formatString": "$#,##0.00" },
+          { "name": "Refunded Amount", "expression": "SUM(fact_orders[refunded_payment_amount])", "formatString": "$#,##0.00" },
+          { "name": "Refund Rate %", "expression": "DIVIDE([Refunded Amount], [Gross Order Value], 0)", "formatString": "0.00%" }
+        ]
+      },
+      {
+        "name": "dim_customers",
+        "columns": [
+          { "name": "customer_id", "dataType": "string", "sourceColumn": "customer_id" },
+          { "name": "email_masked", "dataType": "string", "sourceColumn": "email_masked" },
+          { "name": "country", "dataType": "string", "sourceColumn": "country" },
+          { "name": "customer_segment", "dataType": "string", "sourceColumn": "customer_segment" },
+          { "name": "customer_tier", "dataType": "string", "sourceColumn": "customer_tier" },
+          { "name": "signup_date", "dataType": "dateTime", "sourceColumn": "signup_date" },
+          { "name": "lifetime_net_spend", "dataType": "decimal", "sourceColumn": "lifetime_net_spend" }
+        ]
+      },
+      {
+        "name": "dim_products",
+        "columns": [
+          { "name": "product_id", "dataType": "string", "sourceColumn": "product_id" },
+          { "name": "sku", "dataType": "string", "sourceColumn": "sku" },
+          { "name": "product_name", "dataType": "string", "sourceColumn": "product_name" },
+          { "name": "category", "dataType": "string", "sourceColumn": "category" },
+          { "name": "brand", "dataType": "string", "sourceColumn": "brand" },
+          { "name": "margin_pct", "dataType": "decimal", "sourceColumn": "margin_pct" }
+        ]
+      },
+      {
+        "name": "dim_date",
+        "dataCategory": "Time",
+        "columns": [
+          { "name": "date_key", "dataType": "int64", "sourceColumn": "date_key" },
+          { "name": "date_day", "dataType": "dateTime", "isKey": true, "sourceColumn": "date_day" },
+          { "name": "year", "dataType": "int64", "sourceColumn": "year" },
+          { "name": "quarter", "dataType": "int64", "sourceColumn": "quarter" },
+          { "name": "month", "dataType": "int64", "sourceColumn": "month" },
+          { "name": "year_month", "dataType": "string", "sourceColumn": "year_month" },
+          { "name": "is_weekend", "dataType": "boolean", "sourceColumn": "is_weekend" }
+        ]
+      },
+      {
+        "name": "dim_stores",
+        "columns": [
+          { "name": "store_id", "dataType": "string", "sourceColumn": "store_id" },
+          { "name": "store_name", "dataType": "string", "sourceColumn": "store_name" },
+          { "name": "country", "dataType": "string", "sourceColumn": "country" },
+          { "name": "region", "dataType": "string", "sourceColumn": "region" }
+        ]
+      }
+    ],
+    "relationships": [
+      {
+        "name": "fact_orders_to_dim_customers",
+        "fromTable": "fact_orders",
+        "fromColumn": "customer_id",
+        "toTable": "dim_customers",
+        "toColumn": "customer_id"
+      },
+      {
+        "name": "fact_orders_to_dim_date",
+        "fromTable": "fact_orders",
+        "fromColumn": "order_date_key",
+        "toTable": "dim_date",
+        "toColumn": "date_key"
+      },
+      {
+        "name": "fact_orders_to_dim_stores",
+        "fromTable": "fact_orders",
+        "fromColumn": "store_id",
+        "toTable": "dim_stores",
+        "toColumn": "store_id"
+      }
+    ],
+    "roles": [
+      {
+        "name": "Regional_EU_Analyst",
+        "modelPermission": "read",
+        "tablePermissions": [
+          {
+            "name": "fact_orders",
+            "filterExpression": "fact_orders[shipping_country] IN {\"DE\", \"FR\", \"GB\", \"NL\", \"ES\", \"IT\"}"
+          }
+        ]
+      },
+      {
+        "name": "Regional_MENA_Analyst",
+        "modelPermission": "read",
+        "tablePermissions": [
+          {
+            "name": "fact_orders",
+            "filterExpression": "fact_orders[shipping_country] IN {\"QA\", \"AE\", \"SA\"}"
+          }
+        ]
+      }
+    ]
+  }
+}

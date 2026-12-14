@@ -1,0 +1,20 @@
+suite,benchmark,scale_records,mode,elapsed_sec,throughput_rows_per_sec,peak_rss_mb,storage_bytes,reconciled_revenue,notes
+scale_throughput,10000_parquet_cold_scan,10000,parquet_cold_scan,0.018,555555.6,146.96,158634,1874879.24,gen=0.0253s; mat_build=0.0069s; seed=42
+scale_throughput,10000_parquet_warm_scan,10000,parquet_warm_scan,0.0037,2702702.7,146.96,158634,1874879.24,gen=0.0253s; mat_build=0.0069s; seed=42
+scale_throughput,10000_dbt_table_materialized_query,10000,dbt_table_materialized_query,0.0024,4166666.7,146.96,158634,1874879.24,gen=0.0253s; mat_build=0.0069s; seed=42
+scale_throughput,100000_parquet_cold_scan,100000,parquet_cold_scan,0.0133,7518797.0,177.37,1341444,18755522.06,gen=0.1822s; mat_build=0.0458s; seed=42
+scale_throughput,100000_parquet_warm_scan,100000,parquet_warm_scan,0.007,14285714.3,177.37,1341444,18755522.06,gen=0.1822s; mat_build=0.0458s; seed=42
+scale_throughput,100000_dbt_table_materialized_query,100000,dbt_table_materialized_query,0.0081,12345679.0,177.37,1341444,18755522.06,gen=0.1822s; mat_build=0.0458s; seed=42
+scale_throughput,1000000_parquet_cold_scan,1000000,parquet_cold_scan,0.046,21739130.4,318.0,14011860,187785792.23,gen=1.8051s; mat_build=0.2431s; seed=42
+scale_throughput,1000000_parquet_warm_scan,1000000,parquet_warm_scan,0.039,25641025.6,318.0,14011860,187785792.23,gen=1.8051s; mat_build=0.2431s; seed=42
+scale_throughput,1000000_dbt_table_materialized_query,1000000,dbt_table_materialized_query,0.0397,25188916.9,318.0,14011860,187785792.23,gen=1.8051s; mat_build=0.2431s; seed=42
+spark_optimization,partition_pruning_full_vs_month,100000,full_scan,1.1057,90440.4,161.85,0,100000.0,pruned_rows=25057
+spark_optimization,partition_pruning_full_vs_month,100000,pruned_single_month,0.2139,467508.2,161.85,0,25057.0,"PartitionFilters: [isnotnull(order_month), (order_month = 2026-06)]"
+spark_optimization,join_strategy_smj_vs_broadcast,100000,sort_merge_join,1.2393,80690.7,161.85,0,23458538.51,autoBroadcastJoinThreshold=-1
+spark_optimization,join_strategy_smj_vs_broadcast,100000,broadcast_hash_join,1.542,64850.8,161.85,0,23458538.51,Explicit F.broadcast(cust_dim)
+spark_optimization,shuffle_and_aqe_tuning,100000,partitions_200_aqe_off,2.3977,41706.6,161.8,0,0.0,High task scheduling overhead on local/small shuffle
+spark_optimization,shuffle_and_aqe_tuning,100000,partitions_4_aqe_on,0.742,134770.9,161.8,0,0.0,AQE coalesces post-shuffle partitions
+delta_optimization,zorder_point_lookup,100000,before_zorder,0.6501,153822.5,123.68,0,10.0,Delta 3.2.1 ZORDER BY customer_id; optimize_sec=3.6033
+delta_optimization,zorder_point_lookup,100000,after_zorder,1.1807,84695.5,123.68,0,10.0,Compacted + Z-Ordered data skipping; Liquid Clustering requires DBR 13.3+ / Delta 3.3
+warehouse_loader,collect_vs_bounded_iterator,100000,legacy_collect_all,1.2205,81933.6,169.2,0,100000.0,Materializes full Python list in driver heap
+warehouse_loader,collect_vs_bounded_iterator,100000,bounded_toLocalIterator_5k,1.7985,55601.9,169.2,0,100000.0,Streams partition-by-partition in 5000-row COPY chunks

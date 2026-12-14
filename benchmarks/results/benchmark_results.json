@@ -1,0 +1,268 @@
+{
+  "environment": {
+    "timestamp_utc": "2026-12-13T21:07:56.091718+00:00",
+    "os": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.0",
+    "cpu_logical_cores": 8,
+    "ram_total_gb": 7.84,
+    "ram_available_gb": 1.0,
+    "disk_free_gb": 97.19,
+    "dependencies": {
+      "pyspark": "3.5.3",
+      "delta-spark": "3.2.1",
+      "duckdb": "2.0.1",
+      "pandas": "3.1.2",
+      "pyarrow": "26.0.1",
+      "dbt-core": "1.12.8"
+    }
+  },
+  "skipped_scales": [
+    {
+      "scale": 10000000,
+      "reason": "Host physical RAM is ~7.84 GB (<2 GB free); 10M Spark/Parquet run skipped safely to prevent OOM."
+    }
+  ],
+  "results": [
+    {
+      "suite": "scale_throughput",
+      "benchmark": "10000_parquet_cold_scan",
+      "scale_records": 10000,
+      "mode": "parquet_cold_scan",
+      "elapsed_sec": 0.018,
+      "throughput_rows_per_sec": 555555.6,
+      "peak_rss_mb": 146.96,
+      "storage_bytes": 158634,
+      "reconciled_revenue": 1874879.24,
+      "notes": "gen=0.0253s; mat_build=0.0069s; seed=42"
+    },
+    {
+      "suite": "scale_throughput",
+      "benchmark": "10000_parquet_warm_scan",
+      "scale_records": 10000,
+      "mode": "parquet_warm_scan",
+      "elapsed_sec": 0.0037,
+      "throughput_rows_per_sec": 2702702.7,
+      "peak_rss_mb": 146.96,
+      "storage_bytes": 158634,
+      "reconciled_revenue": 1874879.24,
+      "notes": "gen=0.0253s; mat_build=0.0069s; seed=42"
+    },
+    {
+      "suite": "scale_throughput",
+      "benchmark": "10000_dbt_table_materialized_query",
+      "scale_records": 10000,
+      "mode": "dbt_table_materialized_query",
+      "elapsed_sec": 0.0024,
+      "throughput_rows_per_sec": 4166666.7,
+      "peak_rss_mb": 146.96,
+      "storage_bytes": 158634,
+      "reconciled_revenue": 1874879.24,
+      "notes": "gen=0.0253s; mat_build=0.0069s; seed=42"
+    },
+    {
+      "suite": "scale_throughput",
+      "benchmark": "100000_parquet_cold_scan",
+      "scale_records": 100000,
+      "mode": "parquet_cold_scan",
+      "elapsed_sec": 0.0133,
+      "throughput_rows_per_sec": 7518797.0,
+      "peak_rss_mb": 177.37,
+      "storage_bytes": 1341444,
+      "reconciled_revenue": 18755522.06,
+      "notes": "gen=0.1822s; mat_build=0.0458s; seed=42"
+    },
+    {
+      "suite": "scale_throughput",
+      "benchmark": "100000_parquet_warm_scan",
+      "scale_records": 100000,
+      "mode": "parquet_warm_scan",
+      "elapsed_sec": 0.007,
+      "throughput_rows_per_sec": 14285714.3,
+      "peak_rss_mb": 177.37,
+      "storage_bytes": 1341444,
+      "reconciled_revenue": 18755522.06,
+      "notes": "gen=0.1822s; mat_build=0.0458s; seed=42"
+    },
+    {
+      "suite": "scale_throughput",
+      "benchmark": "100000_dbt_table_materialized_query",
+      "scale_records": 100000,
+      "mode": "dbt_table_materialized_query",
+      "elapsed_sec": 0.0081,
+      "throughput_rows_per_sec": 12345679.0,
+      "peak_rss_mb": 177.37,
+      "storage_bytes": 1341444,
+      "reconciled_revenue": 18755522.06,
+      "notes": "gen=0.1822s; mat_build=0.0458s; seed=42"
+    },
+    {
+      "suite": "scale_throughput",
+      "benchmark": "1000000_parquet_cold_scan",
+      "scale_records": 1000000,
+      "mode": "parquet_cold_scan",
+      "elapsed_sec": 0.046,
+      "throughput_rows_per_sec": 21739130.4,
+      "peak_rss_mb": 318.0,
+      "storage_bytes": 14011860,
+      "reconciled_revenue": 187785792.23,
+      "notes": "gen=1.8051s; mat_build=0.2431s; seed=42"
+    },
+    {
+      "suite": "scale_throughput",
+      "benchmark": "1000000_parquet_warm_scan",
+      "scale_records": 1000000,
+      "mode": "parquet_warm_scan",
+      "elapsed_sec": 0.039,
+      "throughput_rows_per_sec": 25641025.6,
+      "peak_rss_mb": 318.0,
+      "storage_bytes": 14011860,
+      "reconciled_revenue": 187785792.23,
+      "notes": "gen=1.8051s; mat_build=0.2431s; seed=42"
+    },
+    {
+      "suite": "scale_throughput",
+      "benchmark": "1000000_dbt_table_materialized_query",
+      "scale_records": 1000000,
+      "mode": "dbt_table_materialized_query",
+      "elapsed_sec": 0.0397,
+      "throughput_rows_per_sec": 25188916.9,
+      "peak_rss_mb": 318.0,
+      "storage_bytes": 14011860,
+      "reconciled_revenue": 187785792.23,
+      "notes": "gen=1.8051s; mat_build=0.2431s; seed=42"
+    },
+    {
+      "suite": "spark_optimization",
+      "benchmark": "partition_pruning_full_vs_month",
+      "scale_records": 100000,
+      "mode": "full_scan",
+      "elapsed_sec": 1.1057,
+      "throughput_rows_per_sec": 90440.4,
+      "peak_rss_mb": 161.85,
+      "storage_bytes": 0,
+      "reconciled_revenue": 100000,
+      "notes": "pruned_rows=25057"
+    },
+    {
+      "suite": "spark_optimization",
+      "benchmark": "partition_pruning_full_vs_month",
+      "scale_records": 100000,
+      "mode": "pruned_single_month",
+      "elapsed_sec": 0.2139,
+      "throughput_rows_per_sec": 467508.2,
+      "peak_rss_mb": 161.85,
+      "storage_bytes": 0,
+      "reconciled_revenue": 25057,
+      "notes": "PartitionFilters: [isnotnull(order_month), (order_month = 2026-06)]"
+    },
+    {
+      "suite": "spark_optimization",
+      "benchmark": "join_strategy_smj_vs_broadcast",
+      "scale_records": 100000,
+      "mode": "sort_merge_join",
+      "elapsed_sec": 1.2393,
+      "throughput_rows_per_sec": 80690.7,
+      "peak_rss_mb": 161.85,
+      "storage_bytes": 0,
+      "reconciled_revenue": 23458538.51,
+      "notes": "autoBroadcastJoinThreshold=-1"
+    },
+    {
+      "suite": "spark_optimization",
+      "benchmark": "join_strategy_smj_vs_broadcast",
+      "scale_records": 100000,
+      "mode": "broadcast_hash_join",
+      "elapsed_sec": 1.542,
+      "throughput_rows_per_sec": 64850.8,
+      "peak_rss_mb": 161.85,
+      "storage_bytes": 0,
+      "reconciled_revenue": 23458538.51,
+      "notes": "Explicit F.broadcast(cust_dim)"
+    },
+    {
+      "suite": "spark_optimization",
+      "benchmark": "shuffle_and_aqe_tuning",
+      "scale_records": 100000,
+      "mode": "partitions_200_aqe_off",
+      "elapsed_sec": 2.3977,
+      "throughput_rows_per_sec": 41706.6,
+      "peak_rss_mb": 161.8,
+      "storage_bytes": 0,
+      "reconciled_revenue": 0.0,
+      "notes": "High task scheduling overhead on local/small shuffle"
+    },
+    {
+      "suite": "spark_optimization",
+      "benchmark": "shuffle_and_aqe_tuning",
+      "scale_records": 100000,
+      "mode": "partitions_4_aqe_on",
+      "elapsed_sec": 0.742,
+      "throughput_rows_per_sec": 134770.9,
+      "peak_rss_mb": 161.8,
+      "storage_bytes": 0,
+      "reconciled_revenue": 0.0,
+      "notes": "AQE coalesces post-shuffle partitions"
+    },
+    {
+      "suite": "delta_optimization",
+      "benchmark": "zorder_point_lookup",
+      "scale_records": 100000,
+      "mode": "before_zorder",
+      "elapsed_sec": 0.6501,
+      "throughput_rows_per_sec": 153822.5,
+      "peak_rss_mb": 123.68,
+      "storage_bytes": 0,
+      "reconciled_revenue": 10.0,
+      "notes": "Delta 3.2.1 ZORDER BY customer_id; optimize_sec=3.6033"
+    },
+    {
+      "suite": "delta_optimization",
+      "benchmark": "zorder_point_lookup",
+      "scale_records": 100000,
+      "mode": "after_zorder",
+      "elapsed_sec": 1.1807,
+      "throughput_rows_per_sec": 84695.5,
+      "peak_rss_mb": 123.68,
+      "storage_bytes": 0,
+      "reconciled_revenue": 10.0,
+      "notes": "Compacted + Z-Ordered data skipping; Liquid Clustering requires DBR 13.3+ / Delta 3.3"
+    },
+    {
+      "suite": "warehouse_loader",
+      "benchmark": "collect_vs_bounded_iterator",
+      "scale_records": 100000,
+      "mode": "legacy_collect_all",
+      "elapsed_sec": 1.2205,
+      "throughput_rows_per_sec": 81933.6,
+      "peak_rss_mb": 169.2,
+      "storage_bytes": 0,
+      "reconciled_revenue": 100000.0,
+      "notes": "Materializes full Python list in driver heap"
+    },
+    {
+      "suite": "warehouse_loader",
+      "benchmark": "collect_vs_bounded_iterator",
+      "scale_records": 100000,
+      "mode": "bounded_toLocalIterator_5k",
+      "elapsed_sec": 1.7985,
+      "throughput_rows_per_sec": 55601.9,
+      "peak_rss_mb": 169.2,
+      "storage_bytes": 0,
+      "reconciled_revenue": 100000.0,
+      "notes": "Streams partition-by-partition in 5000-row COPY chunks"
+    }
+  ],
+  "late_refund_and_customer_update_demo": {
+    "phase1_city": "Boston",
+    "phase1_segment": "consumer",
+    "phase2_customer_rows": 1,
+    "phase2_city": "Austin",
+    "phase2_segment": "vip",
+    "gross_order_revenue_usd": 250.0,
+    "captured_payments_usd": 250.0,
+    "delayed_refund_usd": 75.0,
+    "net_cash_settled_usd": 175.0,
+    "reconciliation_variance": 0.0,
+    "double_counted_on_replay": false
+  }
+}
