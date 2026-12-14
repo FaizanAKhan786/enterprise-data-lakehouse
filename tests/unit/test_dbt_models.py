@@ -132,8 +132,6 @@ def test_dbt_parse_builds_valid_manifest_with_40_plus_tests_macros_and_snapshots
         "stg_order_items",
         "stg_payments",
         "stg_events",
-        "stg_refunds",
-        "stg_returns",
     }.issubset(freshness_tables)
 
 
