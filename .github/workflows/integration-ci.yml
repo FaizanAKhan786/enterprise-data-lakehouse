@@ -71,6 +71,7 @@ jobs:
           dbt compile --project-dir dbt_project --profiles-dir dbt_project
           dbt source freshness --project-dir dbt_project --profiles-dir dbt_project
           dbt seed --project-dir dbt_project --profiles-dir dbt_project
+          dbt run --project-dir dbt_project --profiles-dir dbt_project --select staging
           dbt snapshot --project-dir dbt_project --profiles-dir dbt_project
           dbt build --project-dir dbt_project --profiles-dir dbt_project
           dbt docs generate --project-dir dbt_project --profiles-dir dbt_project
