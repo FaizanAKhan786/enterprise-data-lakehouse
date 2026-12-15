@@ -1,0 +1,29 @@
+{
+  "name": "ls_postgres_source",
+  "type": "Microsoft.DataFactory/factories/linkedservices",
+  "properties": {
+    "description": "PostgreSQL operational source with password retrieved at runtime from Azure Key Vault.",
+    "type": "PostgreSqlV2",
+    "typeProperties": {
+      "server": "@{linkedService().pgHost}",
+      "port": 5432,
+      "database": "@{linkedService().pgDatabase}",
+      "username": "@{linkedService().pgUser}",
+      "sslMode": 2,
+      "authenticationType": "Basic",
+      "password": {
+        "type": "AzureKeyVaultSecret",
+        "store": {
+          "referenceName": "ls_key_vault",
+          "type": "LinkedServiceReference"
+        },
+        "secretName": "postgres-source-password"
+      }
+    },
+    "parameters": {
+      "pgHost": { "type": "string", "defaultValue": "pg-retail-src-dev.postgres.database.azure.com" },
+      "pgDatabase": { "type": "string", "defaultValue": "lakehouse_db" },
+      "pgUser": { "type": "string", "defaultValue": "adf_reader" }
+    }
+  }
+}

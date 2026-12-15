@@ -1,0 +1,17 @@
+{
+  "name": "ls_key_vault",
+  "type": "Microsoft.DataFactory/factories/linkedservices",
+  "properties": {
+    "description": "Azure Key Vault linked service authenticated via ADF Managed Identity.",
+    "type": "AzureKeyVault",
+    "typeProperties": {
+      "baseUrl": "@{linkedService().keyVaultBaseUrl}"
+    },
+    "parameters": {
+      "keyVaultBaseUrl": {
+        "type": "string",
+        "defaultValue": "https://kv-lakehouse-dev.vault.azure.net/"
+      }
+    }
+  }
+}

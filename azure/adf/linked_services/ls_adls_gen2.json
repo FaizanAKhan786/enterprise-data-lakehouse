@@ -1,0 +1,17 @@
+{
+  "name": "ls_adls_gen2",
+  "type": "Microsoft.DataFactory/factories/linkedservices",
+  "properties": {
+    "description": "ADLS Gen2 storage account using System-Assigned Managed Identity (RBAC: Storage Blob Data Contributor).",
+    "type": "AzureBlobFS",
+    "typeProperties": {
+      "url": "@{linkedService().adlsAccountEndpoint}"
+    },
+    "parameters": {
+      "adlsAccountEndpoint": {
+        "type": "string",
+        "defaultValue": "https://stretaildatalakehousedev.dfs.core.windows.net"
+      }
+    }
+  }
+}

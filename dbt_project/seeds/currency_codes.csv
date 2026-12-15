@@ -1,0 +1,9 @@
+currency_code,currency_name,symbol,decimal_places,is_peg_usd
+USD,US Dollar,$,2,true
+EUR,Euro,EUR,2,false
+GBP,British Pound,GBP,2,false
+QAR,Qatari Riyal,QAR,2,true
+AED,UAE Dirham,AED,2,true
+SAR,Saudi Riyal,SAR,2,true
+SGD,Singapore Dollar,S$,2,false
+INR,Indian Rupee,INR,2,false

@@ -7,11 +7,12 @@ item_sales as (
         oi.product_id,
         count(*) as order_line_count,
         coalesce(sum(oi.quantity), 0) as total_units_sold,
-        coalesce(sum(oi.line_total), 0.00)::numeric(14, 2) as net_sales_amount
+        {{ cast_numeric('coalesce(sum(oi.line_total), 0.00)', 14, 2) }} as net_sales_amount
     from {{ ref('stg_order_items') }} oi
     inner join {{ ref('stg_orders') }} o
         on oi.order_id = o.order_id
     where o.order_status != 'cancelled'
+      and not o.is_deleted
     group by oi.product_id
 )
 
@@ -22,6 +23,7 @@ select
     p.category,
     p.subcategory,
     p.brand,
+    p.supplier_id,
     p.unit_price,
     p.cost_price,
     p.unit_margin,
@@ -30,7 +32,7 @@ select
     p.is_active,
     coalesce(s.order_line_count, 0) as order_line_count,
     coalesce(s.total_units_sold, 0) as total_units_sold,
-    coalesce(s.net_sales_amount, 0.00)::numeric(14, 2) as net_sales_amount,
+    {{ cast_numeric('coalesce(s.net_sales_amount, 0.00)', 14, 2) }} as net_sales_amount,
     p.created_at,
     p.updated_at
 from products p

@@ -1,0 +1,13 @@
+{
+  "phase1_city": "Boston",
+  "phase1_segment": "consumer",
+  "phase2_customer_rows": 1,
+  "phase2_city": "Austin",
+  "phase2_segment": "vip",
+  "gross_order_revenue_usd": 250.0,
+  "captured_payments_usd": 250.0,
+  "delayed_refund_usd": 75.0,
+  "net_cash_settled_usd": 175.0,
+  "reconciliation_variance": 0.0,
+  "double_counted_on_replay": false
+}

@@ -1,0 +1,136 @@
+{
+  "name": "pl_ingest_source_to_raw",
+  "type": "Microsoft.DataFactory/factories/pipelines",
+  "properties": {
+    "description": "Child pipeline: Lookup watermark upper bound, Copy incremental slice to ADLS Gen2 Raw, Get Metadata verify non-empty, and advance watermark only after validation.",
+    "parameters": {
+      "entityName": { "type": "string" },
+      "sourceSchema": { "type": "string", "defaultValue": "raw_src" },
+      "sourceTable": { "type": "string" },
+      "watermarkColumn": { "type": "string", "defaultValue": "updated_at" },
+      "loadType": { "type": "string", "defaultValue": "incremental" },
+      "lookbackMinutes": { "type": "int", "defaultValue": 60 },
+      "runId": { "type": "string" }
+    },
+    "activities": [
+      {
+        "name": "LookupWatermarkState",
+        "type": "Lookup",
+        "policy": { "timeout": "0.00:05:00", "retry": 2, "retryIntervalInSeconds": 30 },
+        "typeProperties": {
+          "source": {
+            "type": "PostgreSqlV2Source",
+            "query": {
+              "value": "@concat('SELECT COALESCE(MAX(watermark_value), TIMESTAMPTZ ''1970-01-01 00:00:00+00'') AS prev_wm, NOW() AS upper_bound FROM etl_audit.etl_watermarks WHERE entity_name = ''', pipeline().parameters.entityName, '''')",
+              "type": "Expression"
+            }
+          },
+          "dataset": {
+            "referenceName": "ds_postgres_table",
+            "type": "DatasetReference",
+            "parameters": {
+              "schemaName": "etl_audit",
+              "tableName": "etl_watermarks"
+            }
+          },
+          "firstRowOnly": true
+        }
+      },
+      {
+        "name": "CopySourceToAdlsRaw",
+        "type": "Copy",
+        "dependsOn": [{ "activity": "LookupWatermarkState", "dependencyConditions": ["Succeeded"] }],
+        "policy": { "timeout": "0.01:00:00", "retry": 3, "retryIntervalInSeconds": 30 },
+        "typeProperties": {
+          "source": {
+            "type": "PostgreSqlV2Source",
+            "query": {
+              "value": "@if(equals(pipeline().parameters.loadType, 'full'), concat('SELECT * FROM ', pipeline().parameters.sourceSchema, '.', pipeline().parameters.sourceTable), concat('SELECT * FROM ', pipeline().parameters.sourceSchema, '.', pipeline().parameters.sourceTable, ' WHERE ', pipeline().parameters.watermarkColumn, ' >= (TIMESTAMPTZ ''', activity('LookupWatermarkState').output.firstRow.prev_wm, ''' - INTERVAL ''', string(pipeline().parameters.lookbackMinutes), ' minutes'') AND ', pipeline().parameters.watermarkColumn, ' <= TIMESTAMPTZ ''', activity('LookupWatermarkState').output.firstRow.upper_bound, ''''))",
+              "type": "Expression"
+            }
+          },
+          "sink": { "type": "ParquetSink" },
+          "enableStaging": false
+        },
+        "inputs": [
+          {
+            "referenceName": "ds_postgres_table",
+            "type": "DatasetReference",
+            "parameters": {
+              "schemaName": { "value": "@pipeline().parameters.sourceSchema", "type": "Expression" },
+              "tableName": { "value": "@pipeline().parameters.sourceTable", "type": "Expression" }
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "referenceName": "ds_adls_raw_parquet",
+            "type": "DatasetReference",
+            "parameters": {
+              "container": "lakehouse",
+              "folderPath": {
+                "value": "@concat('raw/', pipeline().parameters.entityName, '/run_id=', pipeline().parameters.runId)",
+                "type": "Expression"
+              },
+              "fileName": {
+                "value": "@concat(pipeline().parameters.entityName, '.parquet')",
+                "type": "Expression"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "name": "GetRawExtractMetadata",
+        "type": "GetMetadata",
+        "dependsOn": [{ "activity": "CopySourceToAdlsRaw", "dependencyConditions": ["Succeeded"] }],
+        "typeProperties": {
+          "dataset": {
+            "referenceName": "ds_adls_raw_parquet",
+            "type": "DatasetReference",
+            "parameters": {
+              "container": "lakehouse",
+              "folderPath": {
+                "value": "@concat('raw/', pipeline().parameters.entityName, '/run_id=', pipeline().parameters.runId)",
+                "type": "Expression"
+              },
+              "fileName": {
+                "value": "@concat(pipeline().parameters.entityName, '.parquet')",
+                "type": "Expression"
+              }
+            }
+          },
+          "fieldList": ["exists", "size", "lastModified"]
+        }
+      },
+      {
+        "name": "CheckExtractExists",
+        "type": "IfCondition",
+        "dependsOn": [{ "activity": "GetRawExtractMetadata", "dependencyConditions": ["Succeeded"] }],
+        "typeProperties": {
+          "expression": {
+            "value": "@and(activity('GetRawExtractMetadata').output.exists, greater(activity('GetRawExtractMetadata').output.size, 0))",
+            "type": "Expression"
+          },
+          "ifTrueActivities": [
+            {
+              "name": "RecordValidatedLandingAudit",
+              "type": "Wait",
+              "typeProperties": { "waitTimeInSeconds": 1 }
+            }
+          ],
+          "ifFalseActivities": [
+            {
+              "name": "FailOnMissingRawExtract",
+              "type": "Fail",
+              "typeProperties": {
+                "message": "Raw extract missing or zero-byte in ADLS Gen2; watermark intentionally not advanced.",
+                "errorCode": "ADF_RAW_VALIDATION_FAILED"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -80,6 +80,7 @@ def build_spark_session(
         .config("spark.sql.session.timeZone", "UTC")
         .config("spark.sql.shuffle.partitions", str(shuffle_partitions))
         .config("spark.databricks.delta.snapshotPartitions", str(shuffle_partitions))
+        .config("spark.databricks.delta.schema.autoMerge.enabled", "true")
         .config("spark.sql.adaptive.enabled", "true")
         .config("spark.ui.enabled", "false")
         .config("spark.driver.memory", "1g")

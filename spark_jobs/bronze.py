@@ -68,6 +68,8 @@ def ingest_entity_to_bronze(
     bronze_df = (
         deduped_df.withColumn("_bronze_loaded_at", F.current_timestamp())
         .withColumn("_ingest_date", F.to_date(F.to_timestamp(F.col("_ingested_at"))))
+        .withColumn("_schema_version", F.lit("1.0"))
+        .withColumn("_batch_id", F.col("_run_id"))
         .cache()
     )
     input_rows = bronze_df.count()

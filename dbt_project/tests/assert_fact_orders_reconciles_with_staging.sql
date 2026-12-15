@@ -1,7 +1,8 @@
--- Fails if fact_orders aggregate total diverges from stg_orders by more than 0.01
+-- Fails if fact_orders aggregate total diverges from active stg_orders by more than 0.01
 with stg as (
     select coalesce(sum(total_amount), 0) as stg_total
     from {{ ref('stg_orders') }}
+    where not is_deleted
 ),
 fct as (
     select coalesce(sum(total_amount), 0) as fct_total

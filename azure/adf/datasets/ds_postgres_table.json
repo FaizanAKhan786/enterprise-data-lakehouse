@@ -1,0 +1,19 @@
+{
+  "name": "ds_postgres_table",
+  "type": "Microsoft.DataFactory/factories/datasets",
+  "properties": {
+    "linkedServiceName": {
+      "referenceName": "ls_postgres_source",
+      "type": "LinkedServiceReference"
+    },
+    "parameters": {
+      "schemaName": { "type": "string", "defaultValue": "raw_src" },
+      "tableName": { "type": "string" }
+    },
+    "type": "PostgreSqlV2Table",
+    "typeProperties": {
+      "schema": { "value": "@dataset().schemaName", "type": "Expression" },
+      "table": { "value": "@dataset().tableName", "type": "Expression" }
+    }
+  }
+}

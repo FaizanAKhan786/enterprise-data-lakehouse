@@ -1,0 +1,36 @@
+{
+  "name": "Retail Lakehouse Medallion Pipeline",
+  "max_concurrent_runs": 1,
+  "tags": {
+    "domain": "retail",
+    "platform": "azure-databricks"
+  },
+  "tasks": [
+    {
+      "task_key": "bronze_autoloader",
+      "notebook_task": {
+        "notebook_path": "/Repos/enterprise-data-lakehouse/databricks/notebooks/01_bronze_autoloader"
+      },
+      "timeout_seconds": 3600,
+      "max_retries": 2
+    },
+    {
+      "task_key": "silver_conformance",
+      "depends_on": [{ "task_key": "bronze_autoloader" }],
+      "notebook_task": {
+        "notebook_path": "/Repos/enterprise-data-lakehouse/databricks/notebooks/02_silver_conformance"
+      },
+      "timeout_seconds": 3600,
+      "max_retries": 2
+    },
+    {
+      "task_key": "gold_analytics_and_export",
+      "depends_on": [{ "task_key": "silver_conformance" }],
+      "notebook_task": {
+        "notebook_path": "/Repos/enterprise-data-lakehouse/databricks/notebooks/03_gold_analytics"
+      },
+      "timeout_seconds": 3600,
+      "max_retries": 2
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "name": "tr_daily_cloud_lakehouse",
+  "type": "Microsoft.DataFactory/factories/triggers",
+  "properties": {
+    "description": "Cloud schedule trigger (09:00 Asia/Qatar), kept strictly isolated from local Airflow schedule.",
+    "runtimeState": "Stopped",
+    "type": "ScheduleTrigger",
+    "typeProperties": {
+      "recurrence": {
+        "frequency": "Day",
+        "interval": 1,
+        "startTime": "2026-12-10T09:00:00",
+        "timeZone": "Arab Standard Time",
+        "schedule": {
+          "minutes": [0],
+          "hours": [9]
+        }
+      }
+    },
+    "pipelines": [
+      {
+        "pipelineReference": {
+          "referenceName": "pl_master_orchestration",
+          "type": "PipelineReference"
+        },
+        "parameters": {
+          "environment": "prod"
+        }
+      }
+    ]
+  }
+}

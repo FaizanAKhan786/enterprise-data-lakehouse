@@ -1,0 +1,6 @@
+role,catalog_scope,raw,bronze,silver,gold,pii_visibility,row_filter_scope,verification_method
+role_data_engineer,retail_dev/test/prod,READ_WRITE,READ_WRITE,READ_WRITE,READ_WRITE,hashed_and_masked_in_silver_raw_with_privileged_group,ALL_COUNTRIES,UC GRANT + PySpark Silver mask verification test
+role_analytics_engineer,retail_dev/test/prod,NONE,NONE,READ_ONLY,READ_ONLY,masked_via_mask_customer_email,ALL_COUNTRIES,UC masking function + dbt schema tests
+role_analyst_mena,retail_prod,NONE,NONE,READ_ONLY_FILTERED,READ_ONLY_FILTERED,masked,country IN ('QA','AE','SA'),UC ROW FILTER filter_country_access
+role_analyst_apac,retail_prod,NONE,NONE,READ_ONLY_FILTERED,READ_ONLY_FILTERED,masked,country IN ('SG','IN'),UC ROW FILTER filter_country_access
+role_bi_viewer,retail_prod,NONE,NONE,NONE,READ_ONLY,none_excluded_from_gold,role_based_rls_in_powerbi,Power BI RLS DAX filter + Snowflake secure view

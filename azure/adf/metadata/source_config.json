@@ -1,0 +1,109 @@
+{
+  "schedule_owner": "cloud-adf-prod@retail-lakehouse.internal",
+  "adls_zones": {
+    "raw": "abfss://lakehouse@<account>.dfs.core.windows.net/raw",
+    "bronze": "abfss://lakehouse@<account>.dfs.core.windows.net/bronze",
+    "silver": "abfss://lakehouse@<account>.dfs.core.windows.net/silver",
+    "gold": "abfss://lakehouse@<account>.dfs.core.windows.net/gold",
+    "quarantine": "abfss://lakehouse@<account>.dfs.core.windows.net/quarantine",
+    "archive": "abfss://lakehouse@<account>.dfs.core.windows.net/archive"
+  },
+  "retention_days": {
+    "raw": 90,
+    "bronze": 365,
+    "silver": 730,
+    "gold": 1095,
+    "quarantine": 180,
+    "archive": 2555
+  },
+  "sources": [
+    {
+      "entity_name": "customers",
+      "source_schema": "raw_src",
+      "source_table": "customers",
+      "primary_key": "customer_id",
+      "watermark_column": "updated_at",
+      "load_type": "incremental",
+      "lookback_minutes": 60,
+      "freshness_sla_hours": 24,
+      "enabled": true
+    },
+    {
+      "entity_name": "products",
+      "source_schema": "raw_src",
+      "source_table": "products",
+      "primary_key": "product_id",
+      "watermark_column": "updated_at",
+      "load_type": "incremental",
+      "lookback_minutes": 60,
+      "freshness_sla_hours": 24,
+      "enabled": true
+    },
+    {
+      "entity_name": "orders",
+      "source_schema": "raw_src",
+      "source_table": "orders",
+      "primary_key": "order_id",
+      "watermark_column": "updated_at",
+      "load_type": "incremental",
+      "lookback_minutes": 60,
+      "freshness_sla_hours": 4,
+      "enabled": true
+    },
+    {
+      "entity_name": "order_items",
+      "source_schema": "raw_src",
+      "source_table": "order_items",
+      "primary_key": "order_item_id",
+      "watermark_column": "updated_at",
+      "load_type": "incremental",
+      "lookback_minutes": 60,
+      "freshness_sla_hours": 4,
+      "enabled": true
+    },
+    {
+      "entity_name": "payments",
+      "source_schema": "raw_src",
+      "source_table": "payments",
+      "primary_key": "payment_id",
+      "watermark_column": "updated_at",
+      "load_type": "incremental",
+      "lookback_minutes": 60,
+      "freshness_sla_hours": 4,
+      "enabled": true
+    },
+    {
+      "entity_name": "events",
+      "source_schema": "raw_src",
+      "source_table": "events",
+      "primary_key": "event_id",
+      "watermark_column": "event_timestamp",
+      "load_type": "incremental",
+      "lookback_minutes": 30,
+      "freshness_sla_hours": 2,
+      "enabled": true
+    },
+    {
+      "entity_name": "refunds",
+      "source_schema": "raw_src",
+      "source_table": "refunds",
+      "primary_key": "refund_id",
+      "watermark_column": "updated_at",
+      "load_type": "incremental",
+      "lookback_minutes": 60,
+      "freshness_sla_hours": 6,
+      "enabled": true
+    },
+    {
+      "entity_name": "stores",
+      "source_schema": "raw_src",
+      "source_table": "stores",
+      "primary_key": "store_id",
+      "watermark_column": "updated_at",
+      "load_type": "full",
+      "lookback_minutes": 0,
+      "freshness_sla_hours": 168,
+      "enabled": true
+    }
+  ]
+}

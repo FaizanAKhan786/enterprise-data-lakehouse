@@ -1,0 +1,32 @@
+version: "1.0"
+owner: "Data Platform Engineering"
+classification_policy: "PII fields masked in Silver for non-privileged roles; excluded from Gold & BI."
+
+contracts:
+  customers:
+    grain: "1 row per customer_id"
+    primary_key: customer_id
+    watermark_column: updated_at
+    freshness_sla_hours: 24
+    pii_columns: [email, first_name, last_name]
+    masking_strategy: "SHA-256 hash + partial string mask (e.g. a***@domain) in Silver; masked via UC functions"
+    breaking_change_policy: "Additive nullable columns allowed; type narrowing or PK change requires major version"
+
+  orders:
+    grain: "1 row per order_id"
+    primary_key: order_id
+    watermark_column: updated_at
+    freshness_sla_hours: 4
+    invariants:
+      - "abs((subtotal_amount - discount_amount + tax_amount) - total_amount) <= 0.02"
+      - "total_amount >= 0"
+      - "currency IN ('USD','EUR','GBP','QAR','AED','SAR','SGD','INR')"
+
+  payments:
+    grain: "1 row per payment_id"
+    primary_key: payment_id
+    watermark_column: updated_at
+    freshness_sla_hours: 4
+    invariants:
+      - "amount >= 0"
+      - "payment_status IN ('captured','failed','refunded')"

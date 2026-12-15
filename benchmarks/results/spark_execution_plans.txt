@@ -1,0 +1,49 @@
+=== Partition Pruning Plan ===
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[order_channel#383], functions=[count(1)])
+   +- Exchange hashpartitioning(order_channel#383, 4), ENSURE_REQUIREMENTS, [plan_id=144]
+      +- HashAggregate(keys=[order_channel#383], functions=[partial_count(1)])
+         +- Project [order_channel#383]
+            +- FileScan parquet [order_channel#383,order_month#387] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/C:/Users/halal/AppData/Local/Temp/lakehouse_bench_g2e2_utj/spark..., PartitionFilters: [isnotnull(order_month#387), (order_month#387 = 2026-06)], PushedFilters: [], ReadSchema: struct<order_channel:string>
+
+
+
+=== SortMerge Join Plan ===
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[tier#378], functions=[sum(total_amount#6)])
+   +- Exchange hashpartitioning(tier#378, 4), ENSURE_REQUIREMENTS, [plan_id=235]
+      +- HashAggregate(keys=[tier#378], functions=[partial_sum(total_amount#6)])
+         +- Project [total_amount#6, tier#378]
+            +- SortMergeJoin [customer_id#1], [customer_id#423], Inner
+               :- Sort [customer_id#1 ASC NULLS FIRST], false, 0
+               :  +- Exchange hashpartitioning(customer_id#1, 4), ENSURE_REQUIREMENTS, [plan_id=228]
+               :     +- Filter isnotnull(customer_id#1)
+               :        +- FileScan parquet [customer_id#1,total_amount#6] Batched: true, DataFilters: [isnotnull(customer_id#1)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/C:/Users/halal/AppData/Local/Temp/lakehouse_bench_g2e2_utj/spark..., PartitionFilters: [], PushedFilters: [IsNotNull(customer_id)], ReadSchema: struct<customer_id:string,total_amount:double>
+               +- Sort [customer_id#423 ASC NULLS FIRST], false, 0
+                  +- HashAggregate(keys=[customer_id#423], functions=[])
+                     +- Exchange hashpartitioning(customer_id#423, 4), ENSURE_REQUIREMENTS, [plan_id=224]
+                        +- HashAggregate(keys=[customer_id#423], functions=[])
+                           +- Filter isnotnull(customer_id#423)
+                              +- FileScan parquet [customer_id#423] Batched: true, DataFilters: [isnotnull(customer_id#423)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/C:/Users/halal/AppData/Local/Temp/lakehouse_bench_g2e2_utj/spark..., PartitionFilters: [], PushedFilters: [IsNotNull(customer_id)], ReadSchema: struct<customer_id:string>
+
+
+
+=== BroadcastHash Join Plan ===
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[tier#378], functions=[sum(total_amount#6)])
+   +- Exchange hashpartitioning(tier#378, 4), ENSURE_REQUIREMENTS, [plan_id=473]
+      +- HashAggregate(keys=[tier#378], functions=[partial_sum(total_amount#6)])
+         +- Project [total_amount#6, tier#378]
+            +- BroadcastHashJoin [customer_id#1], [customer_id#456], Inner, BuildRight, false
+               :- Filter isnotnull(customer_id#1)
+               :  +- FileScan parquet [customer_id#1,total_amount#6] Batched: true, DataFilters: [isnotnull(customer_id#1)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/C:/Users/halal/AppData/Local/Temp/lakehouse_bench_g2e2_utj/spark..., PartitionFilters: [], PushedFilters: [IsNotNull(customer_id)], ReadSchema: struct<customer_id:string,total_amount:double>
+               +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, true]),false), [plan_id=468]
+                  +- HashAggregate(keys=[customer_id#456], functions=[])
+                     +- Exchange hashpartitioning(customer_id#456, 4), ENSURE_REQUIREMENTS, [plan_id=465]
+                        +- HashAggregate(keys=[customer_id#456], functions=[])
+                           +- Filter isnotnull(customer_id#456)
+                              +- FileScan parquet [customer_id#456] Batched: true, DataFilters: [isnotnull(customer_id#456)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/C:/Users/halal/AppData/Local/Temp/lakehouse_bench_g2e2_utj/spark..., PartitionFilters: [], PushedFilters: [IsNotNull(customer_id)], ReadSchema: struct<customer_id:string>
+

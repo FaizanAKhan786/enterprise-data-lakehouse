@@ -76,8 +76,26 @@ def test_medallion_delta_tables_schemas_reconciliation_and_idempotency(
         assert bronze_cnt == manifest["counts"][entity]
         assert silver_cnt == manifest["counts"][entity]
 
-    for gold_tbl in ("daily_orders", "revenue_summary", "customer_lifetime_value", "product_sales"):
+    for gold_tbl in (
+        "daily_orders",
+        "revenue_summary",
+        "customer_lifetime_value",
+        "product_sales",
+        "monthly_revenue",
+        "retention_cohorts",
+        "profitability_summary",
+        "regional_sales",
+        "refund_rates",
+        "payment_reconciliation",
+    ):
         _assert_genuine_delta_table(spark, gold_dir / gold_tbl)
+
+    # Verify PII masking on Silver customers
+    silver_custs = spark.read.format("delta").load(str(silver_dir / "customers"))
+    assert {"email_sha256", "email_masked", "is_deleted"}.issubset(set(silver_custs.columns))
+    sample_cust = silver_custs.select("email", "email_masked", "email_sha256").first()
+    assert "***@" in sample_cust["email_masked"]
+    assert len(sample_cust["email_sha256"]) == 64
 
     # Verify explicit Silver data types (DecimalType, TimestampType, DateType)
     silver_orders = spark.read.format("delta").load(str(silver_dir / "orders"))
@@ -144,6 +162,33 @@ def test_medallion_delta_tables_schemas_reconciliation_and_idempotency(
     orders_history = DeltaTable.forPath(spark, str(silver_dir / "orders")).history().collect()
     assert len(orders_history) >= 3
 
+    # Verify Delta Time Travel (versionAsOf=0) and Change Data Feed (table_changes)
+    v0_count = (
+        spark.read.format("delta")
+        .option("versionAsOf", 0)
+        .load(str(silver_dir / "orders"))
+        .count()
+    )
+    assert v0_count == manifest["counts"]["orders"]
+    cdf_rows = (
+        spark.read.format("delta")
+        .option("readChangeFeed", "true")
+        .option("startingVersion", 0)
+        .load(str(silver_dir / "orders"))
+        .count()
+    )
+    assert cdf_rows >= manifest["counts"]["orders"]
+
+    # Verify consistent Delta version-pinned Snowflake Parquet snapshot export
+    from scripts.load_warehouse import export_snowflake_parquet_snapshot
+
+    sf_dir = tmp_path / "snowflake_stage"
+    sf_manifest = export_snowflake_parquet_snapshot(
+        silver_dir=silver_dir, gold_dir=gold_dir, output_dir=sf_dir, spark=spark
+    )
+    assert len(sf_manifest["tables"]) == 9
+    assert (sf_dir / "_snapshot_manifest.json").exists()
+
 
 @pytest.mark.unit
 def test_silver_quarantines_corrupt_order_total(spark: SparkSession, tmp_path: Path) -> None:
@@ -202,7 +247,10 @@ def test_silver_quarantines_corrupt_order_total(spark: SparkSession, tmp_path: P
     s_res = transform_entity_to_silver(spark, "orders", bronze_dir=bronze_dir, silver_dir=silver_dir)
     assert s_res.valid_rows == 1
     assert s_res.rejected_rows == 1
-    assert DeltaTable.isDeltaTable(spark, str(silver_dir / "_quarantine" / "orders"))
+    q_path = silver_dir / "_quarantine" / "orders"
+    assert DeltaTable.isDeltaTable(spark, str(q_path))
+    q_row = spark.read.format("delta").load(str(q_path)).collect()[0]
+    assert q_row["_rejection_reason"] == "order_total_mismatch"
 
     silver_row = spark.read.format("delta").load(str(silver_dir / "orders")).collect()[0]
     assert silver_row["order_id"] == "ord-good-1"

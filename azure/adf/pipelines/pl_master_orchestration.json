@@ -1,0 +1,83 @@
+{
+  "name": "pl_master_orchestration",
+  "type": "Microsoft.DataFactory/factories/pipelines",
+  "properties": {
+    "description": "Metadata-driven parent pipeline: reads source_config.json, runs child ingestion in parallel, then triggers Databricks medallion processing.",
+    "parameters": {
+      "environment": { "type": "string", "defaultValue": "dev" }
+    },
+    "activities": [
+      {
+        "name": "LookupSourceRegistry",
+        "type": "Lookup",
+        "typeProperties": {
+          "source": { "type": "JsonSource" },
+          "dataset": {
+            "referenceName": "ds_adf_control_json",
+            "type": "DatasetReference",
+            "parameters": {
+              "container": "lakehouse",
+              "folderPath": "governance/control",
+              "fileName": "source_config.json"
+            }
+          },
+          "firstRowOnly": true
+        }
+      },
+      {
+        "name": "FilterEnabledSources",
+        "type": "Filter",
+        "dependsOn": [{ "activity": "LookupSourceRegistry", "dependencyConditions": ["Succeeded"] }],
+        "typeProperties": {
+          "items": {
+            "value": "@activity('LookupSourceRegistry').output.firstRow.sources",
+            "type": "Expression"
+          },
+          "condition": { "value": "@equals(item().enabled, true)", "type": "Expression" }
+        }
+      },
+      {
+        "name": "ForEachSourceIngest",
+        "type": "ForEach",
+        "dependsOn": [{ "activity": "FilterEnabledSources", "dependencyConditions": ["Succeeded"] }],
+        "typeProperties": {
+          "isSequential": false,
+          "batchCount": 4,
+          "items": { "value": "@activity('FilterEnabledSources').output.Value", "type": "Expression" },
+          "activities": [
+            {
+              "name": "InvokeChildSourceIngest",
+              "type": "ExecutePipeline",
+              "typeProperties": {
+                "pipeline": { "referenceName": "pl_ingest_source_to_raw", "type": "PipelineReference" },
+                "waitOnCompletion": true,
+                "parameters": {
+                  "entityName": { "value": "@item().entity_name", "type": "Expression" },
+                  "sourceSchema": { "value": "@item().source_schema", "type": "Expression" },
+                  "sourceTable": { "value": "@item().source_table", "type": "Expression" },
+                  "watermarkColumn": { "value": "@item().watermark_column", "type": "Expression" },
+                  "loadType": { "value": "@item().load_type", "type": "Expression" },
+                  "lookbackMinutes": { "value": "@item().lookback_minutes", "type": "Expression" },
+                  "runId": { "value": "@pipeline().RunId", "type": "Expression" }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "name": "InvokeDatabricksMedallion",
+        "type": "ExecutePipeline",
+        "dependsOn": [{ "activity": "ForEachSourceIngest", "dependencyConditions": ["Succeeded"] }],
+        "typeProperties": {
+          "pipeline": { "referenceName": "pl_databricks_medallion", "type": "PipelineReference" },
+          "waitOnCompletion": true,
+          "parameters": {
+            "environment": { "value": "@pipeline().parameters.environment", "type": "Expression" },
+            "runId": { "value": "@pipeline().RunId", "type": "Expression" }
+          }
+        }
+      }
+    ]
+  }
+}

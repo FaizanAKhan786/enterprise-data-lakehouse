@@ -1,0 +1,113 @@
+// =============================================================================
+// Enterprise Retail Lakehouse — Power BI DAX Measure & RLS Catalog
+// =============================================================================
+
+// 1. Core Financial & Order Measures
+Gross Order Value = SUM(fact_orders[total_amount])
+
+Net Recognized Revenue = SUM(fact_orders[net_recognized_revenue])
+
+Captured Payments = SUM(fact_orders[captured_payment_amount])
+
+Refunded Amount = SUM(fact_orders[refunded_payment_amount])
+
+Net Settled Cash = MAX(0, [Captured Payments] - [Refunded Amount])
+
+Total Orders = DISTINCTCOUNT(fact_orders[order_id])
+
+Active Orders =
+CALCULATE(
+    DISTINCTCOUNT(fact_orders[order_id]),
+    fact_orders[order_status] <> "cancelled"
+)
+
+Cancellation Rate % =
+DIVIDE(
+    CALCULATE(DISTINCTCOUNT(fact_orders[order_id]), fact_orders[order_status] = "cancelled"),
+    [Total Orders],
+    0
+)
+
+Average Order Value = DIVIDE([Net Recognized Revenue], [Active Orders], 0)
+
+Refund Rate % = DIVIDE([Refunded Amount], [Gross Order Value], 0)
+
+Payment Uncollected Variance = [Net Recognized Revenue] - [Captured Payments]
+
+// 2. Date & Time Intelligence Measures (requires dim_date marked as Date Table)
+YTD Net Revenue = TOTALYTD([Net Recognized Revenue], dim_date[date_day])
+
+Prior Month Net Revenue =
+CALCULATE(
+    [Net Recognized Revenue],
+    DATEADD(dim_date[date_day], -1, MONTH)
+)
+
+MoM Revenue Growth % =
+VAR PriorRev = [Prior Month Net Revenue]
+RETURN
+    DIVIDE([Net Recognized Revenue] - PriorRev, PriorRev, BLANK())
+
+Rolling 7D Net Revenue =
+CALCULATE(
+    [Net Recognized Revenue],
+    DATESINPERIOD(dim_date[date_day], MAX(dim_date[date_day]), -7, DAY)
+)
+
+// 3. Customer & Retention Measures
+Active Ordering Customers = DISTINCTCOUNT(fact_orders[customer_id])
+
+Repeat Customers =
+COUNTROWS(
+    FILTER(
+        VALUES(dim_customers[customer_id]),
+        CALCULATE(DISTINCTCOUNT(fact_orders[order_id]), fact_orders[order_status] <> "cancelled") > 1
+    )
+)
+
+Repeat Customer Rate % = DIVIDE([Repeat Customers], [Active Ordering Customers], 0)
+
+Avg Customer LTV = AVERAGE(dim_customers[lifetime_net_spend])
+
+// 4. Profitability & Inventory Measures
+Line Item Net Sales = SUM(fact_order_items[line_total])
+
+Estimated Gross Profit = SUM(fact_order_items[estimated_gross_profit])
+
+Gross Margin % = DIVIDE([Estimated Gross Profit], [Line Item Net Sales], 0)
+
+Latest Stock Valuation =
+VAR MaxSnapDate = MAX(fact_inventory_snapshots[snapshot_date])
+RETURN
+    CALCULATE(
+        SUM(fact_inventory_snapshots[stock_valuation_amount]),
+        fact_inventory_snapshots[snapshot_date] = MaxSnapDate
+    )
+
+Below Reorder SKU Locations =
+VAR MaxSnapDate = MAX(fact_inventory_snapshots[snapshot_date])
+RETURN
+    CALCULATE(
+        COUNTROWS(fact_inventory_snapshots),
+        fact_inventory_snapshots[snapshot_date] = MaxSnapDate,
+        fact_inventory_snapshots[is_below_reorder_level] = TRUE()
+    )
+
+// 5. Marketing & Fulfillment Measures
+Campaign ROAS = DIVIDE(SUM(fact_marketing_attribution[attributed_revenue]), SUM(fact_marketing_attribution[spend_amount]), 0)
+
+On Time Delivery Rate % =
+DIVIDE(
+    CALCULATE(COUNTROWS(fact_shipping), fact_shipping[is_delivered] = TRUE()),
+    COUNTROWS(fact_shipping),
+    0
+)
+
+// =============================================================================
+// Row-Level Security (RLS) Filter Examples
+// =============================================================================
+// Role: Regional_EU_Analyst -> Table: fact_orders
+//   fact_orders[shipping_country] IN {"DE", "FR", "GB", "NL", "ES", "IT"}
+//
+// Role: Store_Manager_Dynamic -> Table: dim_stores (uses USERPRINCIPALNAME())
+//   dim_stores[store_code] = LOOKUPVALUE(dim_employees[store_code], dim_employees[email], USERPRINCIPALNAME())
