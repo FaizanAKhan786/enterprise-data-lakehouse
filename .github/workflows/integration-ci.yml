@@ -16,21 +16,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: lakehouse
-          POSTGRES_PASSWORD: lakehouse_dev_password
-          POSTGRES_DB: lakehouse_db
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-
     env:
       POSTGRES_HOST: localhost
       POSTGRES_PORT: "5432"
@@ -42,6 +27,17 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Start PostgreSQL service
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql postgresql-client
+          fi
+          sudo systemctl start postgresql
+          sudo -u postgres psql -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'lakehouse') THEN CREATE ROLE lakehouse LOGIN SUPERUSER PASSWORD 'lakehouse_dev_password'; END IF; END \$\$;"
+          sudo -u postgres psql -tc "SELECT 1 FROM pg_database WHERE datname = 'lakehouse_db'" | grep -q 1 || sudo -u postgres createdb -O lakehouse lakehouse_db
+          pg_isready -h localhost -p 5432 -U lakehouse
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
