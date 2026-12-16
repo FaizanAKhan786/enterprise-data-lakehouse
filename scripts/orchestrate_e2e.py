@@ -116,7 +116,7 @@ def task_incremental_ingestion(
     lookback_minutes: int = 60,
     full_refresh: bool = False,
 ) -> dict[str, Any]:
-    """Execute Day 2 incremental ingestion idempotently."""
+    """Execute incremental ingestion idempotently."""
     pipeline = IncrementalIngestionPipeline.from_settings(
         source_mode=source_mode,
         source_dir=source_dir,

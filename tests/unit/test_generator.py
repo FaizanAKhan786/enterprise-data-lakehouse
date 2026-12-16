@@ -1,4 +1,4 @@
-"""Unit tests for Day 1 configuration and deterministic dataset generator."""
+"""Unit tests for configuration and deterministic dataset generator."""
 
 from __future__ import annotations
 

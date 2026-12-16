@@ -1,4 +1,4 @@
-"""Integration smoke tests for Day 1 PostgreSQL schema and seeding."""
+"""Integration smoke tests for PostgreSQL schema and seeding."""
 
 from __future__ import annotations
 

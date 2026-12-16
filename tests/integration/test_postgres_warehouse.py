@@ -1,4 +1,4 @@
-"""Integration tests for Day 4 warehouse loading into PostgreSQL `analytics_dw`."""
+"""Integration tests for warehouse loading into PostgreSQL `analytics_dw`."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ def test_e2e_dag_pipeline_loads_postgres_analytics_dw(tmp_path: Path) -> None:
             with conn.cursor() as cur:
                 cur.execute("SELECT 1;")
     except psycopg.Error as exc:
-        pytest.skip(f"PostgreSQL unavailable for Day 4 integration test: {exc}")
+        pytest.skip(f"PostgreSQL unavailable for warehouse integration test: {exc}")
 
     apply_init_sql(settings.postgres_dsn, Path("sql/init/01_init_schemas_and_tables.sql"))
     src_dir = tmp_path / "raw"

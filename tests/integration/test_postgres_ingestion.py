@@ -1,4 +1,4 @@
-"""Integration tests for Day 2 PostgreSQL incremental ingestion and audit watermarks."""
+"""Integration tests for PostgreSQL incremental ingestion and audit watermarks."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ def test_postgres_incremental_ingestion_double_run(tmp_path: Path) -> None:
             with conn.cursor() as cur:
                 cur.execute("SELECT 1;")
     except psycopg.Error as exc:
-        pytest.skip(f"PostgreSQL unavailable for Day 2 integration test: {exc}")
+        pytest.skip(f"PostgreSQL unavailable for ingestion integration test: {exc}")
 
     apply_init_sql(settings.postgres_dsn, Path("sql/init/01_init_schemas_and_tables.sql"))
     generate_dataset(
