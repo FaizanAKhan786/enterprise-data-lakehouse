@@ -1,4 +1,4 @@
-"""Unit tests for Day 2 contracts, adapters, watermarks, and idempotent ingestion."""
+"""Unit tests for contracts, adapters, watermarks, and idempotent ingestion."""
 
 from __future__ import annotations
 

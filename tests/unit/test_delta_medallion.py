@@ -1,4 +1,4 @@
-"""Unit and local Spark tests for Day 3 Delta Lake Bronze/Silver/Gold medallion pipelines."""
+"""Unit and local Spark tests for Delta Lake Bronze/Silver/Gold medallion pipelines."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from spark_jobs.session import build_spark_session
 
 @pytest.fixture(scope="module")
 def spark() -> SparkSession:
-    session = build_spark_session(app_name="Day3DeltaTests", master="local[2]", shuffle_partitions=2)
+    session = build_spark_session(app_name="DeltaMedallionTests", master="local[2]", shuffle_partitions=2)
     yield session
     session.stop()
 
@@ -54,7 +54,7 @@ def test_medallion_delta_tables_schemas_reconciliation_and_idempotency(
         checkpoint_path=ckpt_path,
         lookback_minutes=60,
     )
-    ing_pipeline.run(run_id="day3-ing-1")
+    ing_pipeline.run(run_id="med-ing-1")
 
     # Run 1: full medallion pipeline
     run1 = run_medallion_pipeline(
@@ -64,7 +64,7 @@ def test_medallion_delta_tables_schemas_reconciliation_and_idempotency(
         gold_dir=gold_dir,
         stage="all",
         spark=spark,
-        run_id="day3-med-1",
+        run_id="med-run-1",
     )
     assert run1["status"] == "succeeded"
 
@@ -128,7 +128,7 @@ def test_medallion_delta_tables_schemas_reconciliation_and_idempotency(
         stage="all",
         entities=["orders", "payments"],
         spark=spark,
-        run_id="day3-med-2",
+        run_id="med-run-2",
     )
     assert run2["status"] == "succeeded"
     for entity in ("orders", "payments"):
@@ -139,7 +139,7 @@ def test_medallion_delta_tables_schemas_reconciliation_and_idempotency(
 
     # Run 3: incremental updates + new records -> MERGE updates existing & inserts new
     sim = simulate_incremental_batch(source_dir=src_dir, updates_count=3, new_orders_count=4, seed=77)
-    ing_pipeline.run(entities=["orders", "payments"], run_id="day3-ing-2")
+    ing_pipeline.run(entities=["orders", "payments"], run_id="med-ing-2")
     run3 = run_medallion_pipeline(
         landing_dir=land_dir,
         bronze_dir=bronze_dir,
@@ -148,7 +148,7 @@ def test_medallion_delta_tables_schemas_reconciliation_and_idempotency(
         stage="all",
         entities=["orders", "payments"],
         spark=spark,
-        run_id="day3-med-3",
+        run_id="med-run-3",
     )
     assert run3["status"] == "succeeded"
     assert (

@@ -1,4 +1,4 @@
-"""Unit tests for Day 4 Airflow DAG structure, warehouse loader, and E2E orchestration."""
+"""Unit tests for Airflow DAG structure, warehouse loader, and E2E orchestration."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from spark_jobs.session import build_spark_session
 
 @pytest.fixture(scope="module")
 def spark() -> SparkSession:
-    session = build_spark_session(app_name="Day4OrchestrationTests", master="local[2]", shuffle_partitions=2)
+    session = build_spark_session(app_name="OrchestrationTests", master="local[2]", shuffle_partitions=2)
     yield session
     session.stop()
 
