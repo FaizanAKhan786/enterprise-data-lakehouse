@@ -1,4 +1,4 @@
--- Query 06: Customer Repeat Purchase Latency Using LAG Window Function
+-- Customer Repeat Purchase Latency Using LAG Window Function
 with ordered_purchases as (
     select
         customer_id,

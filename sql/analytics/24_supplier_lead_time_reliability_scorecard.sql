@@ -1,4 +1,4 @@
--- Query 24: Supplier Lead-Time, Reliability Scorecard & Revenue Footprint
+-- Supplier Lead-Time, Reliability Scorecard & Revenue Footprint
 select
     sup.supplier_id,
     sup.supplier_code,

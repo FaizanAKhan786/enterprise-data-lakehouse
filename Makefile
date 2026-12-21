@@ -1,8 +1,9 @@
-.PHONY: up down init-db seed ingest medallion warehouse dbt-parse dbt-build e2e audit dashboard benchmarks screenshots tf-validate test coverage lint
+.PHONY: up down init-db seed ingest medallion warehouse dbt-parse dbt-build e2e audit contracts dashboard benchmarks screenshots tf-validate sql-lint test coverage lint
 
 PYTHON ?= python
 PYTEST ?= pytest
 RUFF ?= ruff
+SQLFLUFF ?= sqlfluff
 
 up:
 	docker compose up -d postgres
@@ -38,6 +39,9 @@ e2e:
 audit:
 	$(PYTHON) -m monitoring.cli --audit-dir data/checkpoints/audit --freshness-dir data/landing
 
+contracts:
+	$(PYTHON) -m monitoring.cli --validate-contracts --data-dir data/sample --fail-on-error
+
 dashboard:
 	$(PYTHON) -m streamlit run dashboard/app.py
 
@@ -53,11 +57,14 @@ tf-validate:
 	terraform -chdir=terraform/environments/dev init -backend=false -input=false
 	terraform -chdir=terraform/environments/dev validate
 
+sql-lint:
+	$(SQLFLUFF) lint sql/analytics
+
 test:
 	$(PYTEST)
 
 coverage:
-	$(PYTEST) tests/unit --cov=ingestion --cov=spark_jobs --cov=monitoring --cov=scripts --cov=dashboard --cov=benchmarks --cov=snowflake --cov-report=term-missing --cov-fail-under=85
+	$(PYTEST) tests/unit --cov=ingestion --cov=spark_jobs --cov=monitoring --cov=governance --cov=scripts --cov=dashboard --cov=benchmarks --cov=snowflake --cov-report=term-missing --cov-fail-under=85
 
 lint:
 	$(RUFF) check .

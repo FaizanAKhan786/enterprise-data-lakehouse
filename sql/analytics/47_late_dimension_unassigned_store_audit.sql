@@ -1,4 +1,4 @@
--- Query 47: Late-Arriving Dimension Audit (Orders Mapped to Unknown Store)
+-- Late-Arriving Dimension Audit (Orders Mapped to Unknown Store)
 select
     fo.store_id,
     ds.store_name,

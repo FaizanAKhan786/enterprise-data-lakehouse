@@ -3,7 +3,7 @@
 [![PR Quality & Unit CI](https://github.com/FaizanAKhan786/enterprise-data-lakehouse/actions/workflows/pr-ci.yml/badge.svg)](https://github.com/FaizanAKhan786/enterprise-data-lakehouse/actions/workflows/pr-ci.yml)
 [![PostgreSQL, dbt & Airflow CI](https://github.com/FaizanAKhan786/enterprise-data-lakehouse/actions/workflows/integration-ci.yml/badge.svg)](https://github.com/FaizanAKhan786/enterprise-data-lakehouse/actions/workflows/integration-ci.yml)
 
-End-to-end retail data lakehouse built with PySpark, Delta Lake, PostgreSQL, Apache Airflow, and dbt, with Azure Data Factory, Databricks, Snowflake, Power BI, and Terraform deployment targets.
+End-to-end retail data lakehouse built on PySpark, Delta Lake, PostgreSQL, Apache Airflow, and dbt, with Azure Data Factory, Databricks, Snowflake, Power BI, and Terraform deployment targets.
 
 Source datasets covering 15 retail entities are generated deterministically by `scripts/generate_dataset.py` (CSV, JSONL, Parquet, PostgreSQL `raw_src`, and paginated REST fixtures).
 
@@ -23,6 +23,13 @@ flowchart LR
     MARTS -->|"Analytical SQL / TMSL model.bim"| BI["Power BI & Streamlit UI"]
 ```
 
+### Key Design Tradeoffs
+
+- **Bounded streaming loads (`scripts/load_warehouse.py`)**: Streams Spark partitions via `toLocalIterator` in 5,000-row chunks into session-scoped PostgreSQL `TEMP TABLE` staging and swaps targets inside a single transaction, keeping driver heap bounded and preserving live BI tables if a refresh aborts.
+- **Version-pinned Snowflake exports (`scripts/load_warehouse.py` + `snowflake/`)**: Exports consistent Delta table snapshots to Parquet rather than coupling Databricks directly to Snowflake compute, letting `COPY INTO` or Snowpipe load idempotently without dirty reads.
+- **Cross-database dbt macros (`dbt_project/macros/cross_db_macros.sql`)**: Adapter-dispatched macros resolve dialect differences (`FILTER (WHERE ...)` vs `CASE WHEN`, timestamp diffs, surrogate keys) so the same staging, SCD Type 2 snapshot, and 8-fact/9-dim star schema compile on both `dbt-postgres` and `dbt-snowflake`.
+- **Executable governance contracts (`governance/validator.py`)**: Validates `governance/data_contracts.yaml` and `governance/data_dictionary.csv` directly against Pydantic entity models and sample data invariants via `lakehouse-audit --validate-contracts`.
+
 See [docs/architecture.md](docs/architecture.md) and [docs/data_lineage_and_erd.md](docs/data_lineage_and_erd.md) for table contracts and star-schema ERD diagrams.
 
 ## Repository Layout
@@ -37,9 +44,9 @@ enterprise-data-lakehouse/
 ├── databricks/            # Databricks Asset Bundle, notebooks, and Lakeflow SDP definition
 ├── dbt_project/           # Cross-DB dbt project (postgres + snowflake targets, 8 facts, 9 dims, snap_customers)
 ├── docs/                  # Architecture, lineage/ERD, performance benchmarks, cost controls, runbooks
-├── governance/            # Unity Catalog SQL (RBAC, row filters, masking), data contracts, glossary, dictionary
+├── governance/            # Unity Catalog SQL (RBAC, row filters, masking), data contracts + validator, dictionary
 ├── ingestion/             # CSV/JSONL/Parquet/PostgreSQL/REST adapters, schemas, watermarks
-├── monitoring/            # Pipeline run audit log, freshness checks, order-level reconciliation
+├── monitoring/            # Pipeline run audit log, freshness checks, order-level reconciliation, CLI
 ├── powerbi/               # TMSL model.bim semantic model, DAX measures + RLS, Power Query M, report specs
 ├── scripts/               # Dataset generator, DB init, atomic PostgreSQL loader, E2E runner, UI screenshot capture
 ├── snowflake/             # Snowflake DDL scripts (warehouses, RBAC, COPY INTO, Snowpipe, Dynamic Tables)
@@ -59,8 +66,9 @@ python -m venv .venv
 pip install -e ".[spark,dbt,dashboard,benchmarks,dev]"
 
 # Generate 15-entity retail dataset and run the local medallion pipeline
-python -m scripts.generate_dataset --output-dir data/raw --scale 10000 --include-extended --export-parquet
+lakehouse-generate --output-dir data/raw --scale 10000 --include-extended --export-parquet
 python -m scripts.orchestrate_e2e --source-mode files --skip-postgres
+lakehouse-audit --validate-contracts --data-dir data/sample --fail-on-error
 
 # Launch the analytics dashboard (http://localhost:8501)
 streamlit run dashboard/app.py
@@ -77,7 +85,7 @@ pytest -m integration
 dbt build --project-dir dbt_project --profiles-dir dbt_project
 ```
 
-> Both PostgreSQL integration tests and Airflow DAG tests (`apache-airflow==2.10.4` + `postgres:16-alpine`) run automatically in [integration-ci.yml](.github/workflows/integration-ci.yml).
+Both PostgreSQL integration tests and Airflow DAG tests (`apache-airflow==2.10.4` + PostgreSQL 16) run automatically in [integration-ci.yml](.github/workflows/integration-ci.yml).
 
 ## Dashboard & Benchmark Results
 
@@ -100,9 +108,11 @@ Summary from [`benchmarks/results/benchmark_results.json`](benchmarks/results/be
 ```powershell
 # Lint & unit tests with coverage
 ruff check .
-pytest tests/unit --cov=ingestion --cov=spark_jobs --cov=monitoring --cov=scripts --cov=dashboard --cov=benchmarks --cov=snowflake --cov-report=term-missing
+sqlfluff lint sql/analytics
+pytest tests/unit --cov=ingestion --cov=spark_jobs --cov=monitoring --cov=governance --cov=scripts --cov=dashboard --cov=benchmarks --cov=snowflake --cov-report=term-missing --cov-fail-under=85
 
-# Validate dbt models (postgres & snowflake targets) and Terraform stacks
+# Validate contracts, dbt models (postgres & snowflake targets), and Terraform stacks
+lakehouse-audit --validate-contracts --data-dir data/sample --fail-on-error
 dbt parse --project-dir dbt_project --profiles-dir dbt_project
 terraform fmt -check -recursive terraform
 terraform -chdir=terraform/environments/dev init -backend=false

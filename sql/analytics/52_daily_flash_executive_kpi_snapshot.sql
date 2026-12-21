@@ -1,4 +1,4 @@
--- Query 52: Single-Pass Executive Flash KPI Summary Snapshot
+-- Single-Pass Executive Flash KPI Summary Snapshot
 select
     count(*) as total_orders,
     sum(case when order_status != 'cancelled' then 1 else 0 end) as active_orders,

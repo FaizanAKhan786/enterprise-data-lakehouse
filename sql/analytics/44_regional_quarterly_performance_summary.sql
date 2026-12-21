@@ -1,6 +1,8 @@
--- Query 44: Regional Quarterly Revenue and QoQ Growth Summary
+-- Regional Quarterly Revenue and QoQ Growth Summary
 with country_region as (
-    select country_code, max(region) as region
+    select
+        country_code,
+        max(region) as region
     from analytics_dw_marts.dim_locations
     group by country_code
 ),

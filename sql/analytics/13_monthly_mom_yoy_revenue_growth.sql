@@ -1,4 +1,4 @@
--- Query 13: Monthly Revenue Growth (MoM %) and Cumulative Running Total
+-- Monthly Revenue Growth (MoM %) and Cumulative Running Total
 with monthly as (
     select
         d.year_month,

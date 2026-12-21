@@ -44,8 +44,11 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[spark,dbt,dashboard,benchmarks,dev]"
 
-      - name: Run Ruff linter
-        run: ruff check .
+      - name: Run Ruff & SQLFluff linters and validate contracts
+        run: |
+          ruff check .
+          sqlfluff lint sql/analytics
+          lakehouse-audit --validate-contracts --data-dir data/sample --fail-on-error
 
       - name: Validate Docker Compose syntax
         run: docker compose config -q
@@ -76,6 +79,7 @@ jobs:
             --cov=ingestion \
             --cov=spark_jobs \
             --cov=monitoring \
+            --cov=governance \
             --cov=scripts \
             --cov=dashboard \
             --cov=benchmarks \

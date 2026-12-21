@@ -1,4 +1,4 @@
--- Query 39: Marketing Campaign ROAS, CPA, and Budget Utilization
+-- Marketing Campaign ROAS, CPA, and Budget Utilization
 select
     campaign_id,
     campaign_name,

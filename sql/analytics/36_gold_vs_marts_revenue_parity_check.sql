@@ -1,4 +1,4 @@
--- Query 36: Delta Gold vs dbt Marts Order Revenue Reconciliation Parity Check
+-- Delta Gold vs dbt Marts Order Revenue Reconciliation Parity Check
 with gold_totals as (
     select
         coalesce(sum(order_count), 0) as gold_order_count,

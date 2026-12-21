@@ -8,6 +8,9 @@ silver,customers,is_deleted,BOOLEAN,INTERNAL,false,Soft-delete tombstone flag pr
 silver,orders,order_id,STRING,INTERNAL,false,Unique order identifier,raw_src.orders.order_id
 silver,orders,total_amount,DECIMAL(12_2),FINANCIAL,false,Subtotal minus discount plus tax,raw_src.orders.total_amount
 silver,orders,order_date,DATE,INTERNAL,false,UTC calendar date of order_timestamp,derived:to_date(order_timestamp)
+silver,payments,payment_id,STRING,INTERNAL,false,Unique payment attempt or refund identifier,raw_src.payments.payment_id
+silver,payments,amount,DECIMAL(12_2),FINANCIAL,false,Payment or refund transaction amount,raw_src.payments.amount
+silver,payments,payment_status,STRING,INTERNAL,false,Payment lifecycle state (captured/failed/refunded),raw_src.payments.payment_status
 gold,daily_orders,total_revenue,DECIMAL(14_2),FINANCIAL,false,Daily gross order revenue by channel and status,silver.orders
 gold,customer_lifetime_value,lifetime_net_spend,DECIMAL(14_2),FINANCIAL,false,Non-cancelled cumulative spend per customer,silver.orders+silver.customers
 gold,product_sales,estimated_gross_profit,DECIMAL(14_2),FINANCIAL,false,Net item revenue minus estimated COGS,silver.order_items+silver.products
