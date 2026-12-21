@@ -1,4 +1,4 @@
--- Query 08: Customer SCD Type 2 Attribute History and Segment Transitions
+-- Customer SCD Type 2 Attribute History and Segment Transitions
 with versioned as (
     select
         customer_id,
@@ -24,4 +24,4 @@ select
     is_current,
     version_count
 from versioned
-order by version_count desc, customer_id, valid_from desc;
+order by version_count desc, customer_id asc, valid_from desc;

@@ -1,4 +1,4 @@
--- Query 26: Store & Fulfillment Center Revenue Contribution
+-- Store & Fulfillment Center Revenue Contribution
 select
     st.store_id,
     st.store_code,

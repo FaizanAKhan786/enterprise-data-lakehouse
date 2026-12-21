@@ -1,4 +1,4 @@
--- Query 41: E-Commerce Clickstream Conversion Funnel by Event Stage
+-- E-Commerce Clickstream Conversion Funnel by Event Stage
 with session_flags as (
     select
         session_id,

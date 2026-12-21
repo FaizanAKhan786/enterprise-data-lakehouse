@@ -1,4 +1,4 @@
--- Query 05: RFM (Recency, Frequency, Monetary) Customer Segmentation
+-- RFM (Recency, Frequency, Monetary) Customer Segmentation
 with customer_rfm as (
     select
         c.customer_id,

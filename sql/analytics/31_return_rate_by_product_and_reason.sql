@@ -1,4 +1,4 @@
--- Query 31: Return Rate and Primary Return Drivers by Product Category
+-- Return Rate and Primary Return Drivers by Product Category
 with sold as (
     select
         p.product_id,

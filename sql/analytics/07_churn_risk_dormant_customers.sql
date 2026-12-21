@@ -1,4 +1,4 @@
--- Query 07: High-Value Churn Risk Customers Based on Order Dormancy
+-- High-Value Churn Risk Customers Based on Order Dormancy
 with ref_anchor as (
     select max(order_date) as max_dataset_date from analytics_dw_marts.fact_orders
 ),

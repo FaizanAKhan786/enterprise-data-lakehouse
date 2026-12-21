@@ -1,4 +1,4 @@
--- Query 21: Frequently Co-Purchased Product Pairs (Market Basket Affinity)
+-- Frequently Co-Purchased Product Pairs (Market Basket Affinity)
 select
     a.product_id as product_a,
     pa.product_name as product_a_name,
@@ -14,5 +14,5 @@ inner join analytics_dw_marts.dim_products pa
 inner join analytics_dw_marts.dim_products pb
     on b.product_id = pb.product_id
 group by a.product_id, pa.product_name, b.product_id, pb.product_name
-order by co_purchase_orders desc, product_a, product_b
+order by co_purchase_orders desc, product_a asc, product_b asc
 limit 20;

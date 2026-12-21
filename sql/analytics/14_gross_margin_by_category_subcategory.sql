@@ -1,4 +1,4 @@
--- Query 14: Gross Margin and Discount Drag by Product Category and Subcategory
+-- Gross Margin and Discount Drag by Product Category and Subcategory
 select
     p.category,
     p.subcategory,

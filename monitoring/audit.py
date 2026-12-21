@@ -105,3 +105,62 @@ def evaluate_dataset_freshness(
             }
         )
     return results
+
+
+def summarize_audit_history(audit_dir: Path) -> dict[str, Any]:
+    """Aggregate pipeline audit ledger metrics per stage and overall."""
+    records = load_audit_history(audit_dir)
+    if not records:
+        return {
+            "total_runs": 0,
+            "failed_runs": 0,
+            "stages": {},
+        }
+
+    stages: dict[str, dict[str, Any]] = {}
+    failed_runs = 0
+    for rec in records:
+        stage = str(rec.get("stage", "unknown"))
+        status = str(rec.get("status", "unknown"))
+        if status.lower() in {"failed", "error"}:
+            failed_runs += 1
+
+        bucket = stages.setdefault(
+            stage,
+            {
+                "runs": 0,
+                "failed": 0,
+                "records_read": 0,
+                "records_inserted": 0,
+                "records_updated": 0,
+                "records_rejected": 0,
+                "records_published": 0,
+                "total_duration_ms": 0,
+                "last_status": status,
+                "last_run_id": rec.get("run_id"),
+            },
+        )
+        bucket["runs"] += 1
+        if status.lower() in {"failed", "error"}:
+            bucket["failed"] += 1
+        for metric in (
+            "records_read",
+            "records_inserted",
+            "records_updated",
+            "records_rejected",
+            "records_published",
+        ):
+            bucket[metric] += int(rec.get(metric, 0) or 0)
+        bucket["total_duration_ms"] += int(rec.get("duration_ms", 0) or 0)
+        bucket["last_status"] = status
+        bucket["last_run_id"] = rec.get("run_id")
+
+    for bucket in stages.values():
+        runs = bucket["runs"]
+        bucket["avg_duration_ms"] = round(bucket["total_duration_ms"] / runs, 2) if runs else 0.0
+
+    return {
+        "total_runs": len(records),
+        "failed_runs": failed_runs,
+        "stages": stages,
+    }

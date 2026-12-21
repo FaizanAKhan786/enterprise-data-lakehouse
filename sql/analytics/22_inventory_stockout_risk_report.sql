@@ -1,4 +1,4 @@
--- Query 22: Latest Store Inventory Stockout & Reorder Alert Report
+-- Latest Store Inventory Stockout & Reorder Alert Report
 with latest_snapshot as (
     select max(snapshot_date) as max_date
     from analytics_dw_marts.fact_inventory_snapshots

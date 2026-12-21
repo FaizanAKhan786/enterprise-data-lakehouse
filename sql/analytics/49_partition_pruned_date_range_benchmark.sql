@@ -1,4 +1,4 @@
--- Query 49: Sargable Date-Key Range Pruning Query (Index & Partition Friendly)
+-- Sargable Date-Key Range Pruning Query (Index & Partition Friendly)
 with date_bounds as (
     select
         min(date_key) as start_key,

@@ -1,4 +1,4 @@
--- Query 16: Local Currency vs FX-Normalized USD Revenue Breakdown
+-- Local Currency vs FX-Normalized USD Revenue Breakdown
 select
     currency,
     count(*) as order_count,

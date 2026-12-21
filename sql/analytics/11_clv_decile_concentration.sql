@@ -1,4 +1,4 @@
--- Query 11: Customer Lifetime Value Decile Concentration Analysis
+-- Customer Lifetime Value Decile Concentration Analysis
 with deciles as (
     select
         customer_id,

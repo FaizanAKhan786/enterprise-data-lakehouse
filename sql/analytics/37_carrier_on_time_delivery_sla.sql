@@ -1,4 +1,4 @@
--- Query 37: Carrier Transit Time & On-Time Delivery SLA Scorecard
+-- Carrier Transit Time & On-Time Delivery SLA Scorecard
 select
     carrier,
     service_level,

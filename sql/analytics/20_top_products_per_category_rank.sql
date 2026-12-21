@@ -1,4 +1,4 @@
--- Query 20: Top 3 Revenue-Generating Products per Category (DENSE_RANK Partition)
+-- Top 3 Revenue-Generating Products per Category (DENSE_RANK Partition)
 with ranked_products as (
     select
         category,

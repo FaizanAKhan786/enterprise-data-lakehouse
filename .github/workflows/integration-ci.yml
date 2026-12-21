@@ -40,10 +40,18 @@ jobs:
           pg_isready -h localhost -p 5432 -U lakehouse
 
       - name: Set up Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
+
+      - name: Cache Ivy Spark/Delta packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.ivy2
+          key: ${{ runner.os }}-ivy-delta-${{ hashFiles('pyproject.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-ivy-delta-
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
@@ -82,10 +90,18 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
+
+      - name: Cache Ivy Spark/Delta packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.ivy2
+          key: ${{ runner.os }}-ivy-delta-${{ hashFiles('pyproject.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-ivy-delta-
 
       - name: Set up Python 3.11 for Apache Airflow 2.10.4
         uses: actions/setup-python@v5
