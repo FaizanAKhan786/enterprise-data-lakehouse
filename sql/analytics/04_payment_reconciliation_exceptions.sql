@@ -24,4 +24,4 @@ inner join analytics_dw_marts.dim_customers c
     on f.customer_id = c.customer_id
 where (f.order_status != 'cancelled' and abs(f.total_amount - f.captured_payment_amount) > 0.01)
    or (f.order_status = 'cancelled' and f.refunded_payment_amount = 0)
-order by f.order_date desc, f.order_id;
+order by f.order_date desc, f.order_id asc;

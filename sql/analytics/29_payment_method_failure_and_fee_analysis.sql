@@ -1,4 +1,4 @@
--- Query 29: Payment Method Failure Rates and Gateway Fee Drag
+-- Payment Method Failure Rates and Gateway Fee Drag
 select
     pm.payment_method,
     pm.payment_group,

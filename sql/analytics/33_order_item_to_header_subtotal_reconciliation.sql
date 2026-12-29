@@ -1,4 +1,4 @@
--- Query 33: Order Line-Item Net Total vs Order Header (Subtotal - Discount) Parity Audit
+-- Order Line-Item Net Total vs Order Header (Subtotal - Discount) Parity Audit
 with item_sums as (
     select
         order_id,

@@ -1,4 +1,4 @@
--- Query 30: Delayed Refund & Return Impact Reconciliation Without Double-Counting
+-- Delayed Refund & Return Impact Reconciliation Without Double-Counting
 with order_returns as (
     select
         order_id,
@@ -22,4 +22,4 @@ left join order_returns ort
     on f.order_id = ort.order_id
 where f.refunded_payment_amount > 0
    or ort.order_id is not null
-order by f.order_date desc, f.order_id;
+order by f.order_date desc, f.order_id asc;

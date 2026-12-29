@@ -1,4 +1,4 @@
--- Query 38: Freight Shipping Cost as Percentage of Order Value by Country
+-- Freight Shipping Cost as Percentage of Order Value by Country
 select
     fo.shipping_country,
     count(fs.shipment_id) as shipment_count,

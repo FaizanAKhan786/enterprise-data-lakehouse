@@ -1,4 +1,4 @@
--- Query 40: Attributed Campaign Revenue Split by Customer Acquisition vs Retention
+-- Attributed Campaign Revenue Split by Customer Acquisition vs Retention
 with customer_seq as (
     select
         order_id,

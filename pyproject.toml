@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "enterprise-data-lakehouse"
-version = "0.1.0"
-description = "Production-style end-to-end Enterprise Data Lakehouse & ETL Platform with PySpark, Delta Lake, PostgreSQL, Airflow, and dbt."
+version = "1.0.0"
+description = "End-to-end retail data lakehouse built on PySpark, Delta Lake, PostgreSQL, Airflow, dbt, Azure, and Snowflake."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -20,6 +20,13 @@ dependencies = [
     "structlog>=24.1.0",
     "pyyaml>=6.0.1",
 ]
+
+[project.scripts]
+lakehouse-generate = "scripts.generate_dataset:main"
+lakehouse-ingest = "ingestion.cli:main"
+lakehouse-medallion = "spark_jobs.cli:main"
+lakehouse-warehouse = "scripts.load_warehouse:main"
+lakehouse-audit = "monitoring.cli:main"
 
 [project.optional-dependencies]
 spark = [
@@ -50,7 +57,17 @@ dev = [
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["config*", "ingestion*", "spark_jobs*", "monitoring*", "scripts*", "dashboard*", "benchmarks*", "snowflake*"]
+include = [
+    "config*",
+    "ingestion*",
+    "spark_jobs*",
+    "monitoring*",
+    "governance*",
+    "scripts*",
+    "dashboard*",
+    "benchmarks*",
+    "snowflake*",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

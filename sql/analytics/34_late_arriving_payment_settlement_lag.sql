@@ -1,4 +1,4 @@
--- Query 34: Late-Arriving Payment Settlement Latency Analysis
+-- Late-Arriving Payment Settlement Latency Analysis
 select
     fp.payment_method,
     count(*) as settled_payments,

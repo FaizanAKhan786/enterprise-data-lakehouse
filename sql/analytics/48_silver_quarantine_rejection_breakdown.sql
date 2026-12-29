@@ -1,4 +1,4 @@
--- Query 48: Data Quality Summary Across Orders & Payments Completeness
+-- Data Quality Summary Across Orders & Payments Completeness
 select
     count(*) as total_orders,
     sum(case when order_status != 'cancelled' and captured_payment_amount = 0 then 1 else 0 end) as unpaid_active_orders,

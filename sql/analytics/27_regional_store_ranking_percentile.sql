@@ -1,4 +1,4 @@
--- Query 27: Store Performance Percentile Ranking Within Each Region
+-- Store Performance Percentile Ranking Within Each Region
 with store_rev as (
     select
         st.store_id,

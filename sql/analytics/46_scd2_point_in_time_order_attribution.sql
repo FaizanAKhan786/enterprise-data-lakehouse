@@ -1,4 +1,4 @@
--- Query 46: SCD Type 2 Point-in-Time Historical Customer Attribute Attribution
+-- SCD Type 2 Point-in-Time Historical Customer Attribute Attribution
 select
     fo.order_id,
     fo.order_timestamp,

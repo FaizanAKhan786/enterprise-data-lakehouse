@@ -1,4 +1,4 @@
--- Query 23: Annualized Inventory Turnover Ratio by Product Category
+-- Annualized Inventory Turnover Ratio by Product Category
 with cogs_by_cat as (
     select
         p.category,

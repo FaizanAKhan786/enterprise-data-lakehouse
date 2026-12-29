@@ -1,4 +1,4 @@
--- Query 35: Staging Key Uniqueness & Deduplication Diagnostic Window Query
+-- Staging Key Uniqueness & Deduplication Diagnostic Window Query
 with ranked as (
     select
         order_id,

@@ -1,4 +1,4 @@
--- Query 17: Country Effective Tax Rate vs Statutory Seed Tax Rate Comparison
+-- Country Effective Tax Rate vs Statutory Seed Tax Rate Comparison
 with country_taxes as (
     select
         shipping_country,

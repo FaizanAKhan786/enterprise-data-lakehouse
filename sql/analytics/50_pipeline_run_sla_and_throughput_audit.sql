@@ -1,4 +1,4 @@
--- Query 50: Warehouse Ingestion & Fact Freshness SLA Audit
+-- Warehouse Ingestion & Fact Freshness SLA Audit
 select
     'fact_orders' as mart_table,
     count(*) as row_count,

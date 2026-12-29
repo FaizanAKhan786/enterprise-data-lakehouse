@@ -1,4 +1,4 @@
--- Query 10: Monthly New vs Returning Customer Revenue Mix
+-- Monthly New vs Returning Customer Revenue Mix
 with ranked_orders as (
     select
         f.order_id,

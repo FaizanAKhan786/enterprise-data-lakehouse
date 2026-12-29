@@ -1,4 +1,4 @@
--- Query 42: Device Engagement Depth and Single-Event Bounce Rate
+-- Device Engagement Depth and Single-Event Bounce Rate
 with sess as (
     select
         session_id,

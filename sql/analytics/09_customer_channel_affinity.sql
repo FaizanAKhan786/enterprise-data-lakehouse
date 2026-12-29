@@ -1,4 +1,4 @@
--- Query 09: Customer Channel Affinity and Cross-Channel Spend Comparison
+-- Customer Channel Affinity and Cross-Channel Spend Comparison
 with cust_channels as (
     select
         customer_id,

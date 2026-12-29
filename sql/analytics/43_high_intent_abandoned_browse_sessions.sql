@@ -1,4 +1,4 @@
--- Query 43: High-Intent Authenticated Sessions Without Same-Day Purchase
+-- High-Intent Authenticated Sessions Without Same-Day Purchase
 with cart_sessions as (
     select
         customer_id,

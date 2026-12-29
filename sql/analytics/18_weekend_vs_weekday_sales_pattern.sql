@@ -1,4 +1,4 @@
--- Query 18: Day-of-Week and Weekend vs Weekday Demand Pattern
+-- Day-of-Week and Weekend vs Weekday Demand Pattern
 select
     d.day_of_week,
     d.day_name,

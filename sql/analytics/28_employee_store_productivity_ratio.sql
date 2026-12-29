@@ -1,4 +1,4 @@
--- Query 28: Employee Staffing vs Fulfilled Order Revenue Productivity
+-- Employee Staffing vs Fulfilled Order Revenue Productivity
 with emp_counts as (
     select
         store_id,

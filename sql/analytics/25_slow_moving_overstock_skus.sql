@@ -1,12 +1,15 @@
--- Query 25: Slow-Moving Overstock SKUs with High Inventory Tie-Up
+-- Slow-Moving Overstock SKUs with High Inventory Tie-Up
 with latest_stock as (
     select
-        product_id,
-        sum(quantity_on_hand) as total_on_hand,
-        sum(stock_valuation_amount) as total_stock_value
-    from analytics_dw_marts.fact_inventory_snapshots
-    where snapshot_date = (select max(snapshot_date) from analytics_dw_marts.fact_inventory_snapshots)
-    group by product_id
+        fis.product_id,
+        sum(fis.quantity_on_hand) as total_on_hand,
+        sum(fis.stock_valuation_amount) as total_stock_value
+    from analytics_dw_marts.fact_inventory_snapshots fis
+    where fis.snapshot_date = (
+        select max(sub.snapshot_date)
+        from analytics_dw_marts.fact_inventory_snapshots sub
+    )
+    group by fis.product_id
 )
 
 select

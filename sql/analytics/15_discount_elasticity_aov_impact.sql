@@ -1,4 +1,4 @@
--- Query 15: Discount Depth Buckets vs Average Order Value
+-- Discount Depth Buckets vs Average Order Value
 with bucketed as (
     select
         order_id,

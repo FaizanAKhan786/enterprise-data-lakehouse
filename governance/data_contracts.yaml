@@ -30,3 +30,21 @@ contracts:
     invariants:
       - "amount >= 0"
       - "payment_status IN ('captured','failed','refunded')"
+
+  products:
+    grain: "1 row per product_id"
+    primary_key: product_id
+    watermark_column: updated_at
+    freshness_sla_hours: 24
+    invariants:
+      - "unit_price >= cost_price"
+      - "currency IN ('USD','EUR','GBP','QAR','AED','SAR','SGD','INR')"
+
+  order_items:
+    grain: "1 row per order_item_id"
+    primary_key: order_item_id
+    watermark_column: updated_at
+    freshness_sla_hours: 4
+    invariants:
+      - "quantity > 0"
+      - "abs((quantity * unit_price - discount_amount) - line_total) <= 0.02"

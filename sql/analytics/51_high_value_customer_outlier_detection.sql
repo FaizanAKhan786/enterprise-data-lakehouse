@@ -1,4 +1,4 @@
--- Query 51: High-Value Customer Outlier Detection (Z-Score > 1.5 Within Country)
+-- High-Value Customer Outlier Detection (Z-Score > 1.5 Within Country)
 with country_stats as (
     select
         country,

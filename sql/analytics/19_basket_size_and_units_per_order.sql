@@ -1,4 +1,4 @@
--- Query 19: Order Basket Size Distribution and Multi-Unit Revenue Lift
+-- Order Basket Size Distribution and Multi-Unit Revenue Lift
 select
     case
         when total_units <= 1 then '1_single_unit'
