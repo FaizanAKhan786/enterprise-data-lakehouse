@@ -22,6 +22,8 @@ def test_governance_contracts_align_and_pass_sample_data() -> None:
     assert report["violation_count"] == 0
     assert report["checked_entities"]["orders"] > 0
     assert report["checked_entities"]["customers"] > 0
+    assert report["checked_entities"]["products"] > 0
+    assert report["checked_entities"]["order_items"] > 0
 
 
 @pytest.mark.unit
@@ -72,15 +74,48 @@ def test_governance_validator_catches_injected_violations(tmp_path: Path) -> Non
         encoding="utf-8",
     )
 
+    with (sample_dir / "products.csv").open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(
+            handle,
+            fieldnames=["product_id", "currency", "unit_price", "cost_price"],
+        )
+        writer.writeheader()
+        writer.writerow(
+            {
+                "product_id": "prod-1",
+                "currency": "USD",
+                "unit_price": "10.00",
+                "cost_price": "25.00",
+            }
+        )
+
+    with (sample_dir / "order_items.csv").open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(
+            handle,
+            fieldnames=["order_item_id", "quantity", "unit_price", "discount_amount", "line_total"],
+        )
+        writer.writeheader()
+        writer.writerow(
+            {
+                "order_item_id": "oi-1",
+                "quantity": "2",
+                "unit_price": "20.00",
+                "discount_amount": "0.00",
+                "line_total": "99.00",
+            }
+        )
+
     report = validate_dataset_contracts(sample_dir)
     assert report["passed"] is False
-    assert report["violation_count"] == 5
+    assert report["violation_count"] == 7
     joined = "\n".join(report["violations"])
     assert "duplicate primary key" in joined
     assert "invalid currency" in joined
     assert "arithmetic mismatch" in joined
     assert "negative payment amount" in joined
     assert "invalid payment_status" in joined
+    assert "below cost_price" in joined
+    assert "line_total mismatch" in joined
 
     rc = monitoring_cli_main(
         [

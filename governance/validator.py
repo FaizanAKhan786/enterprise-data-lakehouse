@@ -114,7 +114,7 @@ def validate_dataset_contracts(
             else:
                 seen_pks.add(pk_val)
 
-            if entity in {"orders", "payments"}:
+            if entity in {"orders", "payments", "products"}:
                 currency = str(row.get("currency", "")).strip().upper()
                 if currency not in VALID_CURRENCY_CODES:
                     violations.append(f"{entity} row {idx}: invalid currency {currency!r}")
@@ -138,6 +138,31 @@ def validate_dataset_contracts(
                 status = str(row.get("payment_status", "")).strip().lower()
                 if status not in {"captured", "failed", "refunded"}:
                     violations.append(f"payments row {idx}: invalid payment_status {status!r}")
+
+            if entity == "products":
+                unit_price = _validate_decimal(row.get("unit_price"), "unit_price", entity, idx)
+                cost_price = _validate_decimal(row.get("cost_price"), "cost_price", entity, idx)
+                if None in (unit_price, cost_price):
+                    violations.append(f"products row {idx}: negative or invalid price field")
+                elif unit_price < cost_price:
+                    violations.append(
+                        f"products row {idx}: unit_price {unit_price} below cost_price {cost_price}"
+                    )
+
+            if entity == "order_items":
+                unit_price = _validate_decimal(row.get("unit_price"), "unit_price", entity, idx)
+                discount = _validate_decimal(row.get("discount_amount"), "discount_amount", entity, idx)
+                line_total = _validate_decimal(row.get("line_total"), "line_total", entity, idx)
+                try:
+                    qty = int(row.get("quantity", 0))
+                except (TypeError, ValueError):
+                    qty = 0
+                if qty <= 0 or None in (unit_price, discount, line_total):
+                    violations.append(f"order_items row {idx}: invalid quantity or monetary field")
+                elif abs((unit_price * qty - discount) - line_total) > Decimal("0.02"):
+                    violations.append(
+                        f"order_items row {idx}: line_total mismatch ({qty}*{unit_price}-{discount} != {line_total})"
+                    )
 
     return {
         "passed": len(violations) == 0,

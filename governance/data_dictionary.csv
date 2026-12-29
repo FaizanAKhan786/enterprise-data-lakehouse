@@ -11,6 +11,11 @@ silver,orders,order_date,DATE,INTERNAL,false,UTC calendar date of order_timestam
 silver,payments,payment_id,STRING,INTERNAL,false,Unique payment attempt or refund identifier,raw_src.payments.payment_id
 silver,payments,amount,DECIMAL(12_2),FINANCIAL,false,Payment or refund transaction amount,raw_src.payments.amount
 silver,payments,payment_status,STRING,INTERNAL,false,Payment lifecycle state (captured/failed/refunded),raw_src.payments.payment_status
+silver,products,product_id,STRING,INTERNAL,false,Unique product SKU identifier,raw_src.products.product_id
+silver,products,unit_price,DECIMAL(12_2),FINANCIAL,false,Catalog selling unit price,raw_src.products.unit_price
+silver,products,cost_price,DECIMAL(12_2),FINANCIAL,false,Unit cost of goods sold,raw_src.products.cost_price
+silver,order_items,order_item_id,STRING,INTERNAL,false,Unique order line item identifier,raw_src.order_items.order_item_id
+silver,order_items,line_total,DECIMAL(12_2),FINANCIAL,false,Net line revenue (quantity * unit_price - discount_amount),raw_src.order_items.line_total
 gold,daily_orders,total_revenue,DECIMAL(14_2),FINANCIAL,false,Daily gross order revenue by channel and status,silver.orders
 gold,customer_lifetime_value,lifetime_net_spend,DECIMAL(14_2),FINANCIAL,false,Non-cancelled cumulative spend per customer,silver.orders+silver.customers
 gold,product_sales,estimated_gross_profit,DECIMAL(14_2),FINANCIAL,false,Net item revenue minus estimated COGS,silver.order_items+silver.products
